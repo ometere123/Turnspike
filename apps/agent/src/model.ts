@@ -1,3 +1,4 @@
+import { z } from "zod";
 import OpenAI from "openai";
 import type { FunctionTool, ResponseInput, ResponseCreateParamsNonStreaming } from "openai/resources/responses/responses";
 import { type State, type Usage } from "./state";
@@ -16,6 +17,22 @@ export function modelId(value: string): ModelId {
 export function cost(model: ModelId, input: number, output: number) {
   const price = prices[model];
   return Number((BigInt(input)*price.input + BigInt(output)*price.output + 999n)/1000n);
+}
+const finalResult=z.object({outcome:z.enum(["fulfilled","partial","unresolved"]),
+  requiresDelivery:z.boolean(),usesDelivery:z.boolean(),answer:z.string().trim().min(1)}).strict();
+export function finalOutcome(text:string, strict:boolean, evidence:unknown[], refused:boolean) {
+  let parsed;
+  try {parsed=finalResult.parse(JSON.parse(text));}
+  catch {if(strict) return {status:"incomplete",result:"The model did not return a valid objective assessment."};}
+  const answer=parsed?.answer ?? text;
+  const references=answer.match(/\b0x[a-f0-9]{64}\b/gi)??[];
+  const verified=JSON.stringify(evidence).toLowerCase();
+  if(references.some(hash=>!verified.includes(hash.toLowerCase())) || (!evidence.length && parsed?.usesDelivery))
+    return {status:"incomplete",result:"The model reported evidence that this run could not verify."};
+  if(!evidence.length && parsed?.requiresDelivery)
+    return {status:refused?"policy_refused":"incomplete",result:answer};
+  if(parsed?.outcome==="fulfilled" && parsed.requiresDelivery && !parsed.usesDelivery) return {status:"incomplete",result:answer};
+  return {status:parsed?.outcome==="unresolved"?"incomplete":parsed?.outcome==="partial"?"partial":"completed",result:answer};
 }
 export type Turn = { calls: { id: string; name: string; arguments: string }[]; text: string; usage: Usage; model: string };
 export type Model = (request: ResponseCreateParamsNonStreaming, signal: AbortSignal) => Promise<Turn>;
@@ -53,11 +70,15 @@ export async function budgetedTurn(state: State, run: string, model: ModelId, in
   const request: ResponseCreateParamsNonStreaming = {
     model, input, instructions, tools, parallel_tool_calls: false, max_output_tokens: state.policy.output,
     reasoning: { effort: prices[model].effort }, service_tier: "default", truncation: "disabled", store: false,
+    text:{format:{type:"json_schema",name:"objective_result",strict:true,schema:{type:"object",additionalProperties:false,
+      required:["outcome","requiresDelivery","usesDelivery","answer"],properties:{
+        outcome:{type:"string",enum:["fulfilled","partial","unresolved"]},requiresDelivery:{type:"boolean"},
+        usesDelivery:{type:"boolean"},answer:{type:"string"}}}}},
   };
   // UTF-8 bytes bound text tokenization. Margin covers server-side tool and message framing.
   const upper = Buffer.byteLength(JSON.stringify(request)) + 768;
   if (upper > state.policy.input) throw new Error("model_context_limit");
-  const reservation = live ? state.reserve(run, cost(model, upper, state.policy.output)) : undefined;
+  const reservation = live ? state.reserve(run, cost(model, upper, state.policy.output),tools.length ? cost(model,state.policy.input,state.policy.output) : 0) : undefined;
   const turn = await call(request, signal);
   const { input: usedInput, output, reasoning, cached } = turn.usage;
   if (![usedInput, output, reasoning, cached].every(n => Number.isSafeInteger(n) && n >= 0) || reasoning > output || cached > usedInput) {

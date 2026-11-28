@@ -35,3 +35,7 @@ The model used every action turn on read-only tools. The fifth turn finished aut
 | Total | 3,004 | 197 | |
 
 Phase 05B added $0.000476 in accounted OpenAI cost. The original ledger now records $0.001338 total, leaving $0.048662 testing and $0.498662 application. Nothing was charged in QUSDC. The one-run allowance was consumed. Desktop and mobile screenshots record the real quote-only result. The follow-up scheduling change was tested offline. A further genuine run requires separate authorization.
+
+## Follow-up
+
+[Phase 05C](HACKATHON_PHASE_05C.md) separates objective completion from a quote-only stop and verifies the eight-call runtime.

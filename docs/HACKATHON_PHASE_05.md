@@ -69,3 +69,5 @@ Read approved public definitions through GET /v1/catalog. Keep owner and signer 
 ## Follow-up
 
 [Phase 05B](HACKATHON_PHASE_05B.md) reconstructs the input guard failure and records the separately authorized genuine browser run. The original Phase 05 ledger entries remain intact.
+
+The follow-up genuine browser acceptance passed on a local vault with mock QUSDC. See the [Phase 05C evidence](HACKATHON_PHASE_05C.md).

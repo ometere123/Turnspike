@@ -1,7 +1,7 @@
 import Database from "better-sqlite3";
 import { randomUUID } from "node:crypto";
 
-export const limits = { application: 500_000, live: 50_000, task: 10_000, calls: 5, input: 6000, output: 500, purchases: 2, duration: 120_000 };
+export const limits = { application: 500_000, live: 50_000, task: 10_000, calls: 8, input: 6000, output: 500, purchases: 2, duration: 120_000 };
 export type Limits = typeof limits;
 export type Usage = { input: number; output: number; reasoning: number; cached: number };
 export type Purchase = { key: string; run: string; url: string; service: string; amount: number; status: string; requestId: string | null; hash: string | null };
@@ -70,12 +70,12 @@ export class State {
     const { total } = this.db.prepare("SELECT COALESCE(SUM(cost),0) total FROM calls").get() as { total: number };
     return { accountedMicroUsd: total, liveRemainingMicroUsd: Math.max(0, this.policy.live-total), applicationRemainingMicroUsd: Math.max(0, this.policy.application-total) };
   }
-  reserve(run: string, cost: number) {
+  reserve(run: string, cost: number, finalHeadroom=0) {
     if (!Number.isSafeInteger(cost) || cost < 1) throw new Error("invalid_cost");
     return this.db.transaction(() => {
       const totals = this.db.prepare("SELECT COUNT(*) n, COALESCE(SUM(cost),0) total FROM calls WHERE run=?").get(run) as { n: number; total: number };
       const b = this.balance();
-      if (totals.n >= this.policy.calls || totals.total+cost > this.policy.task || cost > b.liveRemainingMicroUsd || cost > b.applicationRemainingMicroUsd) {
+      if (totals.n >= this.policy.calls || totals.total+cost+finalHeadroom > this.policy.task || cost+finalHeadroom > b.liveRemainingMicroUsd || cost+finalHeadroom > b.applicationRemainingMicroUsd) {
         throw new Error("model_budget_exhausted");
       }
       const id = randomUUID();

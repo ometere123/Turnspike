@@ -162,7 +162,7 @@ describe("agent budgets and tools",()=>{
   it("finishes a delivered run without another purchase or a new per-task allowance",async()=>{
     const state=new State(file());
     const run=state.start("Summarize verified evidence",DEFAULT_MODEL,2000,"config");
-    for (let i=0;i<4;i++) state.reserve(run,100);
+    for (let i=0;i<7;i++) state.reserve(run,100);
     state.hold({key:"test",run,url:origin,service:"service",amount:2000});
     state.payment("test","delivered");
     state.event(run,"resource_delivered",{key:"test",data:{netBase:"1"}});
@@ -170,7 +170,7 @@ describe("agent budgets and tools",()=>{
     const final=await summarizeDelivered(state,run,async request=>{
       expect(request.tools).toHaveLength(0);
       expect(JSON.stringify(request.input)).toContain("netBase");
-      return fake([],"Verified net was one base unit.");
+      return fake([],JSON.stringify({outcome:"fulfilled",requiresDelivery:true,usesDelivery:true,answer:"Verified net was one base unit."}));
     });
     expect(final).toMatchObject({status:"completed",spending:{confirmedBase:2000},result:"Verified net was one base unit."});
     expect(()=>state.reserve(run,1)).toThrow("model_budget_exhausted");
@@ -178,7 +178,7 @@ describe("agent budgets and tools",()=>{
   });
 
   it("keeps delivered evidence visible when the summary cannot reserve model budget",async()=>{
-    const state=new State(file(),{...limits,live:1000});
+    const state=new State(file(),{...limits,live:2500});
     let calls=0;
     const done=await runAgent({state,objective:"Summarize a delivered report",model:DEFAULT_MODEL,budget:2000,configFingerprint:"fixture",
       live:true,call:async()=>{calls++;return fake([{id:"call_paid",name:"purchase_service",arguments:"{}"}]);},

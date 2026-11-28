@@ -255,7 +255,7 @@ function Connected({grant,disconnect}:{grant:string;disconnect:()=>void}) {
           {!run.active&&["held","uncertain","paid_pending"].includes(p.status)&&<Button variant="secondary" disabled={busy||!setup.enabled} onClick={()=>void action("/resume",{purchaseKey:p.key})}>Recover purchase</Button>}
         </li>)}</ul>}
         {run.result&&<div><h3 className="font-semibold">{run.status==="completed"?"AI result":"Execution outcome"}</h3>
-          <p className="mt-2 whitespace-pre-wrap break-words text-sm">{run.status==="completed"?run.result:explain(run.result)}</p></div>}
+          <p className="mt-2 whitespace-pre-wrap break-words text-sm">{["completed","incomplete","partial","policy_refused"].includes(run.status)?run.result:explain(run.result)}</p></div>}
         {delivered.length>0&&<div><h3 className="font-semibold">Delivered resource data</h3>
           <p className="mt-1 text-sm text-muted-foreground">Inspect each resource’s available source and coverage below.</p>
           {delivered.map(e=><div key={e.seq}><FinancialReport evidence={e.data}/><details className="mt-2 text-sm"><summary>Inspect report and provenance</summary>

@@ -59,7 +59,7 @@ async function portFree(port) {
 const art = (p) => JSON.parse(readFileSync(join(root, "artifacts/contracts", p), "utf8"));
 const bin = (dir, ...p) => join(dir, "node_modules", ...p);
 
-const livePhase = process.argv[2] === "phase05b-live" ? "505" : process.argv[2] === "phase05-live" ? "5" : "";
+const livePhase = process.argv[2] === "phase05c-live" ? "506" : process.argv[2] === "phase05c-live-2" ? "507" : process.argv[2] === "phase05b-live" ? "505" : process.argv[2] === "phase05-live" ? "5" : "";
 const live = Boolean(livePhase);
 const liveGrant = live ? randomBytes(32).toString("hex") : "";
 let code = 1;
@@ -136,7 +136,7 @@ try {
   if (process.argv[2] === "serve") { console.log(`serving ${`http://127.0.0.1:${WEB_PORT}`} (local chain ${RPC}, gateway ${GW}); paid example ${bought.payment.txHash}; Ctrl+C stops`); await new Promise(() => {}); }
   if (live) {
     const {verifyLive}=await import("./phase05-live.mjs");
-    await verifyLive({base:`http://127.0.0.1:${WEB_PORT}`,api:WORKSPACE,grant:liveGrant,output:join(here,"results",livePhase==="505"?"phase05b":"phase05")});
+    await verifyLive({base:`http://127.0.0.1:${WEB_PORT}`,api:WORKSPACE,grant:liveGrant,output:join(here,"results",livePhase==="506"?"phase05c-attempt1":livePhase==="507"?"phase05c-attempt2":livePhase==="505"?"phase05b":"phase05")});
     code=0;
   } else {
     const record = process.argv[2] === "record"; // see record.mjs; RECORD_TERMINAL is the saved output of examples/end-to-end/run.mjs

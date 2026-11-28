@@ -15,7 +15,7 @@ async function port() {
   await new Promise<void>(resolve=>server.close(()=>resolve()));
   return port;
 }
-export async function fixture() {
+export async function fixture(options:{minimumHead?:number}={}) {
   const p = await port(), gwPort = await port();
   const rpc = "http://127.0.0.1:"+p, origin = "http://127.0.0.1:"+gwPort;
   const child = spawn(process.execPath,[join(root,"node_modules/hardhat/internal/cli/bootstrap.js"),"node","--hostname","127.0.0.1","--port",String(p)],{cwd:root,stdio:"ignore"});
@@ -58,6 +58,11 @@ export async function fixture() {
     await (await vault.deposit(1_000_000n)).wait();
     await (await vault.setPolicy(localAgent.address,10_000n,30_000n)).wait();
     await (await vault.setMerchant(merchant,true)).wait();
+    if(options.minimumHead!==undefined){
+      const head=Number(BigInt(await provider.send("eth_blockNumber",[])));
+      const additional=options.minimumHead-head;
+      if(additional>0) await provider.send("hardhat_mine",["0x"+additional.toString(16)]);
+    }
     const gw = createGateway({
       RPC_URL_1:rpc,CHAIN_ID:"31337",QUSDC_ADDRESS:String(token.target),ALLOWANCE_ADDRESS:String(vault.target),MERCHANT_ADDRESS:merchant,
       HMAC_SECRET:"fixture-local-hardhat-only-unsigned-dummy",DB_PATH:join(directory,"gateway.sqlite"),CONFIRMATIONS:"1",

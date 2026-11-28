@@ -13,7 +13,8 @@ async function main(){
   if(process.env.PHASE05_LIVE!=="one-browser-run") throw new Error("live_confirmation_required");
   const origin=process.env.WORKSPACE_TEST_ORIGIN!;
   const grant=process.env.PHASE05_LIVE_GRANT!;
-  const phase=process.env.PHASE05_LIVE_PHASE==="505" ? 505 : 5;
+  const phase=Number(process.env.PHASE05_LIVE_PHASE);
+  if(![5,505,506,507].includes(phase)) throw new Error("invalid_live_phase");
   const grantId="phase"+phase+"-live";
   if(!/^http:\/\/127\.0\.0\.1:\d+$/.test(origin) || !/^[0-9a-f]{64}$/.test(grant)) throw new Error("invalid_live_harness_config");
   const env=parseEnv(readFileSync(join(root,".env"),"utf8"));
@@ -23,10 +24,11 @@ async function main(){
   const preflight=new State(ledger);
   const before=preflight.balance().accountedMicroUsd;
   preflight.db.close();
-  const state=new State(ledger,{...limits,live:Math.min(limits.live,before+5000),task:5000,output:400});
+  const state=new State(ledger,{...limits,live:Math.min(limits.live,phase>=506?6338:before+5000),task:5000,output:400});
   state.db.exec("CREATE TABLE IF NOT EXISTS live_acceptance (phase INTEGER PRIMARY KEY)");
   if(state.db.prepare("SELECT phase FROM live_acceptance WHERE phase=?").get(phase)) throw new Error("live_acceptance_consumed");
-  const local=await fixture();
+  if(phase===507 && !state.db.prepare("SELECT phase FROM live_acceptance WHERE phase=506").get()) throw new Error("first_attempt_required");
+  const local=await fixture({minimumHead:phase>=506?99:undefined});
   const runtime=paymentRuntime(local.config,local.agent.privateKey,state,new FileJournal(join(directory,"phase"+phase+"-local-journal.json")));
   let selectedRun:string|undefined;
   const call=openAI(env.OPENAI_API_KEY.trim());
