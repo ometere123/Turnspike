@@ -5,6 +5,7 @@ import { runAgent, summarizeDelivered } from "./runner";
 import { type Model, type ModelId } from "./model";
 import { errorCode, type paymentRuntime } from "./payments";
 import { inspect } from "./registry";
+import type { Catalog } from "./catalog";
 import type { State } from "./state";
 
 export type Grant = {
@@ -15,7 +16,7 @@ export const sha = (value: string) => createHash("sha256").update(value).digest(
 const startSchema = z.object({objective:z.string().trim().min(1).max(1800),budgetBase:z.number().int().min(0),requestId:z.string().uuid()}).strict();
 const resumeSchema = z.object({purchaseKey:z.string().regex(/^[a-f0-9]{64}$/).optional()}).strict();
 
-export function workspace(options: { state:State; grants:Grant[]; origin:string; model:ModelId; call:Model; live:boolean; enabled:()=>boolean }) {
+export function workspace(options: { state:State; catalog?:Catalog; grants:Grant[]; origin:string; model:ModelId; call:Model; live:boolean; enabled:()=>boolean }) {
   const {state}=options;
   state.db.exec(`
     CREATE TABLE IF NOT EXISTS workspace_runs (run TEXT PRIMARY KEY, grantId TEXT NOT NULL, requestId TEXT NOT NULL, created TEXT NOT NULL, UNIQUE(grantId,requestId));
@@ -42,6 +43,27 @@ export function workspace(options: { state:State; grants:Grant[]; origin:string;
     if (req.method==="OPTIONS") return void res.sendStatus(204);
     next();
   });
+  if (options.catalog) {
+    const catalog=options.catalog;
+    let window={until:0,count:0};
+    app.get("/v1/catalog",(_req,res)=>res.json({services:catalog.published()}));
+    app.use("/v1/catalog/registrations",(req,res,next)=>{
+      const now=Date.now();
+      if(now>window.until) window={until:now+60_000,count:0};
+      if(++window.count>30) return void reject(res,429,"registration_rate_limit");
+      next();
+    },express.json({limit:"8kb"}));
+    app.post("/v1/catalog/registrations",(req,res)=>{
+      try { res.status(201).json(catalog.submit(req.body)); }
+      catch { reject(res,400,"invalid_or_duplicate_registration"); }
+    });
+    app.post("/v1/catalog/registrations/:id/wallet",(req,res)=>{
+      const signature=z.object({signature:z.string().regex(/^0x[0-9a-fA-F]{130}$/)}).strict().safeParse(req.body);
+      if(!signature.success) return void reject(res,400,"invalid_signature");
+      try { catalog.wallet(req.params.id,signature.data.signature);res.json({status:"wallet_verified"}); }
+      catch { reject(res,400,"wallet_verification_refused"); }
+    });
+  }
   app.use("/v1/agent",(req,res,next)=>{
     const auth=req.get("Authorization") ?? "";
     if (!/^Bearer [A-Za-z0-9_-]{32,160}$/.test(auth)) return void reject(res,401,"access_grant_required");
@@ -81,7 +103,7 @@ export function workspace(options: { state:State; grants:Grant[]; origin:string;
     const g=grantFor(res), c=g.runtime.config;
     res.json({label:g.label,mode:g.mode,chainId:c.chainId,owner:c.owner,agent:c.agent,budgetBase:c.budgetBase,maxPriceBase:c.maxPriceBase,
       maxGasWei:c.maxGasWei,reserveGasWei:c.reserveGasWei,model:options.model,enabled:options.enabled(),fixture:!options.live,
-      services:c.services.map(inspect)});
+      services:c.services.filter(g.runtime.available).map(inspect)});
   });
   app.get("/v1/agent/policy",async (_req,res)=>{
     try {res.json(await grantFor(res).runtime.readPolicy());}

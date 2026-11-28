@@ -63,3 +63,7 @@ License: MIT. Uses OpenZeppelin Contracts (MIT).
 
 ## More
 Owner review: `OWNER_REVIEW_CHECKLIST.md`, `docs/OWNER_DECISIONS.md`. Review and verification results: `docs/CODEBASE_REVIEW.md`. First-time developer guide: `docs/DEVELOPER_ONBOARDING.md` (no external developer has completed it yet). Submission drafts: `docs/submission/`. Screenshots of the deployed site: `docs/screenshots/`.
+
+### Service discovery and merchant onboarding
+
+Use /services to inspect published service definitions and /merchant to register a fixed HTTPS GET resource. Publication requires a wallet signature, endpoint challenge and operator review. Owners authorize the receiving wallet separately, and each agent operator explicitly trusts the reviewed service tuple. See [Phase 05](docs/HACKATHON_PHASE_05.md) and the [seller starter](examples/seller-starter).

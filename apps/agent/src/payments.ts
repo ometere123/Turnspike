@@ -3,13 +3,16 @@ import { ALLOWANCE_ABI, FileJournal, TurnspikeClient, type Quote, type PaidFetch
 import { configFrom, dataForModel, expectedResource, guardedFetch, inspect, local, purchaseKey, resource, schema, type Service } from "./registry";
 import { type Event, type Purchase, type State } from "./state";
 
+import type { Catalog } from "./catalog";
+
 const abi = new Interface(ALLOWANCE_ABI);
 const same = (a: string,b: string) => a.toLowerCase() === b.toLowerCase();
 const number = (value: bigint) => value.toString();
 export const errorCode = (error: unknown) => error instanceof Error && /^[a-z][a-z0-9_]{1,63}$/.test(error.message) ? error.message : "operation_failed";
 
-export function paymentRuntime(raw: unknown, key: string, state: State, journal: FileJournal) {
+export function paymentRuntime(raw: unknown, key: string, state: State, journal: FileJournal, catalog?:Catalog) {
   const config = configFrom(raw);
+  const available=(service:Service)=>catalog?.permits(service,config.chainId) ?? !service.id.startsWith("merchant.");
   const rpc = new URL(config.rpc);
   if (config.chainId !== 31337 || !local(rpc) || rpc.pathname !== "/" || rpc.search || rpc.hash) throw new Error("local_chain_required");
   const request = new FetchRequest(rpc.href);
@@ -106,7 +109,7 @@ export function paymentRuntime(raw: unknown, key: string, state: State, journal:
       approve: async quote => {
         signal.throwIfAborted();
         await chainCheck();
-        if (!p || quote.url !== url || !same(quote.owner,config.owner) || !same(quote.agent,config.agent) ||
+        if (!available(svc) || !p || quote.url !== url || !same(quote.owner,config.owner) || !same(quote.agent,config.agent) ||
             !same(quote.merchant,svc.merchant) || !same(quote.contract,config.contract) || !same(quote.token,config.token) ||
             quote.chainId !== config.chainId || quote.resourceId !== expectedResource(svc,url) ||
             quote.priceBase !== BigInt(p.amount) || quote.priceBase > BigInt(config.maxPriceBase)) return false;
@@ -161,12 +164,14 @@ export function paymentRuntime(raw: unknown, key: string, state: State, journal:
       state.payment(p.key,"paid_pending");
       event("payment_confirmed",{key:p.key,...proof});
       const raw = await result.response.json();
+      catalog?.validateOutput(svc,raw);
       const data = dataForModel(svc,raw,config,p.url);
       state.payment(p.key,"delivered");
       const value = {key:p.key, service:svc.id, amountBase:p.amount, replayed:result.replayed, settlement:proof, data};
       event("resource_delivered",{...value,...(svc.kind==="activity" ? { provenance:{
         snapshotBlockHash:raw.provenance.snapshotBlockHash,snapshotBlockTimestamp:raw.provenance.snapshotBlockTimestamp,
         requestedBlocks:raw.coverage.requestedBlocks, scannedBlocks:raw.coverage.scannedBlocks,
+        transferEventCount:raw.transferEventCount, topCounterparties:raw.topCounterparties,
       }} : {})});
       return value;
     }
@@ -178,7 +183,7 @@ export function paymentRuntime(raw: unknown, key: string, state: State, journal:
       const input = args.data;
       event("tool_validated",{ name, input });
       if (name === "discover_services") {
-        const services = config.services.map(s=>({ id:s.id, description:s.description, priceBase:s.priceBase,
+        const services = config.services.filter(available).map(s=>({ id:s.id, description:s.description, priceBase:s.priceBase,
           input:s.kind === "activity" ? "address and optional block window (100–50000)" : s.kind === "address" ? "address" : "none" }));
         event("service_discovered",{ids:services.map(s=>s.id)});
         return services;
@@ -199,6 +204,7 @@ export function paymentRuntime(raw: unknown, key: string, state: State, journal:
       }
       if (!("service" in input)) throw new Error("invalid_tool");
       const svc = service(input.service);
+      if (!available(svc)) throw new Error("service_unavailable");
       if (name === "inspect_service") return inspect(svc);
       if (name !== "get_service_quote" && name !== "purchase_service") throw new Error("invalid_tool");
       const url = resource(svc,schema.purchase_service.parse(input));
@@ -223,5 +229,5 @@ export function paymentRuntime(raw: unknown, key: string, state: State, journal:
       return deliver(state.purchase(key)!,svc,false);
     };
   }
-  return { config, executor, readPolicy, close:()=>provider.destroy() };
+  return { config, executor, readPolicy, available, close:()=>provider.destroy() };
 }

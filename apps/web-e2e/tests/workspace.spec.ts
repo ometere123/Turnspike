@@ -34,7 +34,11 @@ test("workspace buys on the local chain, survives reload, summarizes automatical
   await page.getByRole("button",{name:"Connect",exact:true}).click();
   await expect(page.getByText("Local test environment · deterministic model fixture")).toBeVisible();
   await page.getByLabel("Objective",{exact:true}).fill("Analyze recent QUSDC transfer activity for the local fixture wallet");
-  await page.getByLabel("Task budget in QUSDC base units").fill("2000");
+  await page.getByLabel("Task budget in QUSDC").fill("0.0020001");
+  await page.getByRole("button",{name:"Start run"}).click();
+  await expect(page.getByRole("alert").filter({hasText:"six decimal places"})).toBeVisible();
+  await page.getByLabel("Task budget in QUSDC").fill("0.002");
+  await expect(page.getByText("Local chain · mock QUSDC",{exact:false})).toBeVisible();
   const submitted=page.waitForResponse(r=>r.url()===path("/runs")&&r.request().method()==="POST");
   await page.getByRole("button",{name:"Start run"}).click();
   const {id}=await (await submitted).json();
@@ -42,6 +46,8 @@ test("workspace buys on the local chain, survives reload, summarizes automatical
   await expect(page.getByText("Status: completed",{exact:true})).toBeVisible({timeout:20000});
   await expect(page.getByText("Fixture summary: 0.575000 QUSDC net",{exact:false})).toBeVisible();
   await expect(page.getByText("Settlement: confirmed · Delivery: delivered")).toBeVisible();
+  await expect(page.getByText("Net movement",{exact:true})).toBeVisible();
+  await expect(page.getByRole("link",{name:"Inspect on QIE explorer"})).toHaveCount(0);
   const record=await (await request.get(path("/runs/"+id+"/result"),{headers:headers()})).json();
   expect(record).toMatchObject({confirmedBase:2000,uncertainBase:0,remainingBase:0,modelMicroUsd:0});
   expect(record.purchases).toHaveLength(1);
@@ -82,7 +88,7 @@ test("workspace recovers a settled purchase after the gateway data outage",async
   await page.getByLabel("Workspace access grant").fill(alpha);
   await page.getByRole("button",{name:"Connect",exact:true}).click();
   await page.getByLabel("Objective",{exact:true}).fill("Analyze recent QUSDC activity and recover delivery");
-  await page.getByLabel("Task budget in QUSDC base units").fill("2000");
+  await page.getByLabel("Task budget in QUSDC").fill("0.002");
   const posted=page.waitForResponse(r=>r.url()===path("/runs")&&r.request().method()==="POST");
   await page.getByRole("button",{name:"Start run"}).click();
   const {id}=await (await posted).json();

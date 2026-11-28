@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
+import { formatBase,parseQusdc } from "@/lib/catalog";
 import { Button } from "@/components/ui/button";
 
 const api=process.env.NEXT_PUBLIC_AGENT_WORKSPACE_URL?.replace(/\/$/,"");
@@ -17,10 +18,7 @@ type Activity={seq:number;at:string;type:string;data:Record<string,unknown>};
 type Submission={objective:string;budgetBase:number;requestId:string};
 const panel="min-w-0 rounded-[10px] border bg-card p-5 sm:p-6";
 const input="w-full rounded-md border bg-background px-3 py-2 text-sm";
-const units=(value:number|string)=> {
-  const amount=BigInt(value);
-  return (amount/1000000n).toString()+"."+(amount%1000000n).toString().padStart(6,"0");
-};
+const units=formatBase;
 const labels:Record<string,string>={
   access_grant_required:"Enter a valid workspace access grant.",execution_disabled:"The operator has suspended execution.",
   daily_grant_quota:"This access grant has reached its daily execution quota.",
@@ -65,7 +63,7 @@ export function Workspace() {
     <div className="max-w-3xl">
       <h1 className="h-section">Agent Workspace</h1>
       <p className="lead mt-4">Give an agent a task and a spending limit. It can buy useful API data within the authority already granted to its signer.</p>
-      <p className="mt-4 text-sm"><Link className="underline" href="/app">Configure spending authority</Link> · <Link className="underline" href="/developers">Monetize an API</Link> · <Link className="underline" href="/operations">Verify a payment</Link> · <Link className="underline" href="/evidence">View public evidence</Link></p>
+      <p className="mt-4 text-sm"><Link className="underline" href="/app">Configure spending authority</Link> · <Link className="underline" href="/merchant">Monetize an API</Link> · <Link className="underline" href="/operations">Verify a payment</Link> · <Link className="underline" href="/evidence">View public evidence</Link></p>
     </div>
     {!api?<p className="mt-8 rounded-md border p-4" role="status">Agent execution is unavailable on this site. An operator must connect an authorized workspace server.</p>:
     grant?<Connected key={grant} grant={grant} disconnect={disconnect}/>:
@@ -86,7 +84,7 @@ function Connected({grant,disconnect}:{grant:string;disconnect:()=>void}) {
   const [selected,setSelected]=useState("");
   const [run,setRun]=useState<Run|null>(null);
   const [events,setEvents]=useState<Activity[]>([]);
-  const [objective,setObjective]=useState("");
+  const [objective,setObjective]=useState(()=>typeof window==="undefined"?"":(new URLSearchParams(window.location.search).get("objective")??"").slice(0,1800));
   const [budget,setBudget]=useState("0");
   const [pending,setPending]=useState<Submission|null>(null);
   const [busy,setBusy]=useState(false);
@@ -109,7 +107,7 @@ function Connected({grant,disconnect}:{grant:string;disconnect:()=>void}) {
         identify.current="turnspike.workspace.pending."+Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,"0")).join("");
         const old=sessionStorage.getItem(identify.current);
         if (old) {
-          try { const p=JSON.parse(old) as Submission;setPending(p);setObjective(p.objective);setBudget(String(p.budgetBase)); } catch { /* corrupt browser storage */ }
+          try { const p=JSON.parse(old) as Submission;setPending(p);setObjective(p.objective);setBudget(units(p.budgetBase)); } catch { /* corrupt browser storage */ }
         }
         setSetup(c);
         const rows=await request<Run[]>(grant,"/runs");
@@ -150,9 +148,11 @@ function Connected({grant,disconnect}:{grant:string;disconnect:()=>void}) {
   async function submit(e:FormEvent) {
     e.preventDefault();
     if(submitLock.current)return;
+    const amount=parseQusdc(budget);
+    if(!pending && (amount===null || amount>setup!.budgetBase)) {setError("Enter a QUSDC amount within the available task ceiling, with up to six decimal places.");return;}
     submitLock.current=true;
     setBusy(true);setError("");setNotice("");
-    const body=pending ?? {objective:objective.trim(),budgetBase:Number(budget),requestId:crypto.randomUUID()};
+    const body=pending ?? {objective:objective.trim(),budgetBase:amount!,requestId:crypto.randomUUID()};
     if(identify.current)sessionStorage.setItem(identify.current,JSON.stringify(body));
     setPending(body);
     try {
@@ -201,9 +201,9 @@ function Connected({grant,disconnect}:{grant:string;disconnect:()=>void}) {
         <details className="text-sm"><summary className="cursor-pointer">Example objectives</summary>
           <ul className="mt-2 list-disc space-y-2 pl-5"><li>Explain the difference between settlement and delivery.</li><li>Summarize recent QUSDC transfers for a wallet I specify.</li></ul>
         </details>
-        <div><label htmlFor="agent-budget" className="text-sm font-medium">Task budget in QUSDC base units</label>
-        <input id="agent-budget" className={input+" mt-2"} type="number" min="0" max={setup.budgetBase} step="1" required value={budget} disabled={!!pending} onChange={e=>setBudget(e.target.value)} />
-        <p className="mt-2 text-sm text-muted-foreground">2,000 base units = 0.002 QUSDC. Authorized maximum {setup.budgetBase.toLocaleString()} base units.</p></div>
+        <div><label htmlFor="agent-budget" className="text-sm font-medium">Task budget in QUSDC</label>
+        <input id="agent-budget" className={input+" mt-2"} inputMode="decimal" required value={budget} disabled={!!pending} onChange={e=>setBudget(e.target.value)} />
+        <p className="mt-2 text-sm text-muted-foreground">Authorized maximum {units(setup.budgetBase)} QUSDC.</p></div>
         {!setup.enabled&&<p role="status" className="text-sm">Execution is disabled by the operator. Existing results remain available.</p>}
         <div className="flex flex-wrap gap-2">
           <Button type="submit" disabled={busy||!setup.enabled||!!run?.active}>{pending?"Retry same submission":"Start run"}</Button>
@@ -211,18 +211,19 @@ function Connected({grant,disconnect}:{grant:string;disconnect:()=>void}) {
       </form>
       <aside className={panel+" space-y-4 text-sm"}>
         <h2 className="h-card">Authority and services</h2>
-        <p><strong>{setup.label}</strong> · Chain {setup.chainId} · {setup.model}</p>
+        <p><strong>{setup.label}</strong> · {setup.chainId===31337?"Local chain · mock QUSDC":"Chain "+setup.chainId} · {setup.model}</p>
         <dl className="space-y-2">
           <div><dt>Configured owner</dt><dd className="break-all font-mono">{setup.owner}</dd></div>
           <div><dt>Authorized signer</dt><dd className="break-all font-mono">{setup.agent}</dd></div>
           {policy&&<><div><dt>Vault balance</dt><dd>{units(policy.balanceBase)} QUSDC</dd></div>
           <div><dt>Remaining UTC-day allowance</dt><dd>{units(policy.remainingUtcDayBase)} QUSDC</dd></div>
           <div><dt>Contract per-call cap</dt><dd>{units(policy.perCallCapBase)} QUSDC</dd></div>
-          <div><dt>Signer gas balance</dt><dd className="break-all">{policy.agentGasWei} native wei</dd></div>
+          <div><dt>Signer gas balance</dt><dd className="break-all">{formatBase(policy.agentGasWei,18)} QIE</dd></div>
           <div><dt>Contract status</dt><dd>{policy.paused?"Paused":policy.agentAuthorized?"Agent authorized":"Agent authorization missing"}</dd></div></>}
         </dl>
         {!policy&&<p>Live vault policy is unavailable.</p>}
-        <p>Application price ceiling {units(setup.maxPriceBase)} QUSDC. Gas ceiling {setup.maxGasWei} native wei.</p>
+        <p>Application price ceiling {units(setup.maxPriceBase)} QUSDC. Gas ceiling {formatBase(setup.maxGasWei,18)} QIE.</p>
+        <details><summary>Technical policy units</summary><p>Gas balance {policy?.agentGasWei??"unavailable"} wei. Gas ceiling {setup.maxGasWei} wei. Task ceiling {setup.budgetBase} base units.</p></details>
         <ul className="space-y-3">{setup.services.map(s=><li key={s.id} className="break-words border-t pt-2"><strong>{s.id}</strong><br/>{s.description}<br/>{units(s.priceBase)} QUSDC</li>)}</ul>
       </aside>
     </div>}
@@ -256,10 +257,13 @@ function Connected({grant,disconnect}:{grant:string;disconnect:()=>void}) {
         {run.result&&<div><h3 className="font-semibold">{run.status==="completed"?"AI result":"Execution outcome"}</h3>
           <p className="mt-2 whitespace-pre-wrap break-words text-sm">{run.status==="completed"?run.result:explain(run.result)}</p></div>}
         {delivered.length>0&&<div><h3 className="font-semibold">Delivered resource data</h3>
-          <p className="mt-1 text-sm text-muted-foreground">Coverage is limited to the returned block window and RPC data.</p>
-          {delivered.map(e=><details key={e.seq} className="mt-2 text-sm"><summary>Inspect report and provenance</summary>
-            <pre tabIndex={0} aria-label="Report and provenance" className="mt-2 max-h-96 overflow-auto whitespace-pre-wrap break-all rounded border p-3">{JSON.stringify(e.data,null,2)}</pre></details>)}</div>}
-        <details open><summary className="font-semibold">Execution events</summary>
+          <p className="mt-1 text-sm text-muted-foreground">Inspect each resource’s available source and coverage below.</p>
+          {delivered.map(e=><div key={e.seq}><FinancialReport evidence={e.data}/><details className="mt-2 text-sm"><summary>Inspect report and provenance</summary>
+            <pre tabIndex={0} aria-label="Report and provenance" className="mt-2 max-h-96 overflow-auto whitespace-pre-wrap break-all rounded border p-3">{JSON.stringify(e.data,null,2)}</pre></details></div>)}</div>}
+        <ul aria-label="Execution milestones" className="space-y-1 text-sm">
+          {events.filter(e=>Object.hasOwn(milestones,e.type)).map(e=><li key={e.seq}>{milestones[e.type]}</li>)}
+        </ul>
+        <details><summary className="font-semibold">Execution events</summary>
           <ol tabIndex={0} className="mt-2 max-h-80 space-y-2 overflow-auto text-sm" aria-label="Execution events">
             {events.map(e=><li key={e.seq} className="border-t py-2"><time className="text-muted-foreground" dateTime={e.at}>{e.at.slice(11,19)} UTC</time>{" · "}{words(e.type)}
               {typeof e.data.name==="string"&&" · "+words(e.data.name)}{typeof e.data.error==="string"&&" · "+explain(e.data.error)}</li>)}
@@ -267,5 +271,30 @@ function Connected({grant,disconnect}:{grant:string;disconnect:()=>void}) {
         </details>
       </>}
     </section>}
+  </div>;
+}
+
+const milestones:Record<string,string>={
+  service_discovered:"Trusted services discovered",policy_checked:"Spending authority checked",quote_received:"Quote received",
+  purchase_authorized:"Service selected and purchase authorized",payment_submitted:"Payment submitted",payment_confirmed:"Payment confirmed",
+  delivery_pending:"Delivery pending",resource_delivered:"Resource delivered",task_completed:"Analysis completed",
+};
+function FinancialReport({evidence}:{evidence:Record<string,unknown>}) {
+  if(evidence.service!=="turnspike.qusdc-activity.v1") return null;
+  const data=evidence.data as {decimals:number;incoming:{totalBase:string};outgoing:{totalBase:string};netBase:string;
+    mint:{totalBase:string};burn:{totalBase:string};fromBlock:number;toBlock:number;uniqueCounterparties:number;distinctTransactionCount:number};
+  const provenance=evidence.provenance as {snapshotBlockHash:string;transferEventCount?:number;topCounterparties?:{address:string}[]};
+  const amount=(value:string)=>units(value,data.decimals)+" QUSDC";
+  return <div className="mt-3 rounded border p-3 text-sm">
+    <dl className="grid gap-3 sm:grid-cols-3">
+      {[
+        ["Inflows",amount(data.incoming.totalBase)],["Outflows",amount(data.outgoing.totalBase)],["Net movement",amount(data.netBase)],
+        ["Minted to wallet",amount(data.mint.totalBase)],["Burned from wallet",amount(data.burn.totalBase)],
+        ["Transfer events",provenance?.transferEventCount??"Unavailable in this record"],["Transactions",data.distinctTransactionCount],
+        ["Unique counterparties",data.uniqueCounterparties],["Block coverage",data.fromBlock+"–"+data.toBlock],
+      ].map(([label,value])=><div key={label}><dt>{label}</dt><dd className="font-mono">{value}</dd></div>)}
+    </dl>
+    {!!provenance?.topCounterparties?.length&&<p className="mt-3 break-all">Top counterparties {provenance.topCounterparties.map(peer=>peer.address).join(", ")}</p>}
+    {provenance&&<p className="mt-3 break-all">RPC snapshot <code>{provenance.snapshotBlockHash}</code></p>}
   </div>;
 }

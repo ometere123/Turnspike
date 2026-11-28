@@ -131,6 +131,23 @@ describe("agent budgets and tools",()=>{
     a.db.close();
   });
 
+  it("compacts pre-purchase tool history without bypassing context or call limits",async()=>{
+    const state=new State(file(),{...limits,input:6000});
+    let index=0;
+    const result=await runAgent({state,model:DEFAULT_MODEL,objective:"Check the seller under the current policy",budget:0,configFingerprint:"fixture",live:false,
+      executor:()=>async()=>({details:"x".repeat(1900)}),
+      call:async request=>{
+        index++;
+        expect(JSON.stringify(request.input)).toContain("Check the seller");
+        if(index===3) return fake([],"Policy inspected.");
+        return fake([{id:"call_"+index,name:"inspect_service",arguments:'{"service":"merchant.status-count"}'}]);
+      }});
+    expect(result.status).toBe("completed");
+    expect(index).toBe(3);
+    expect(state.events(result.run).some(event=>event.type==="context_compacted")).toBe(true);
+    state.db.close();
+  });
+
   it("holds ambiguous settlement against another purchase after reopening the database",()=>{
     const path=file(), state=new State(path);
     const a=state.start("first",DEFAULT_MODEL,2000,"config");

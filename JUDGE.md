@@ -43,3 +43,7 @@ On Windows without Visual Studio, add `--ignore-scripts` to the installs.
 
 ## Limits to know before judging
 Payment that lands after its deadline, or whose delivery never succeeds, is not refunded automatically. The gateway is one service with one SQLite file. Daily caps use UTC days, so up to twice the cap can pass across midnight. Deposits are capped at 5 QUSDC. Finality is observed, not proven. The owner has run the full console cycle on mainnet with a browser wallet ([M11](evidence/M11_owner_cycle_2026-11-24.md)); mobile wallets have not been tried.
+
+## Merchant onboarding
+
+Open /services to inspect published services and /merchant to register a seller. The Phase 05 evidence separates the project-operated local seller payment from the bounded OpenAI browser run. See [Phase 05 verification](docs/HACKATHON_PHASE_05.md).

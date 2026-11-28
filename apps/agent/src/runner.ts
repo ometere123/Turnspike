@@ -47,9 +47,18 @@ export async function runAgent(o: RunOptions) {
           turn = await budgetedTurn(o.state,run,o.model,last && evidence.length ? summaryInput(o.objective,evidence) : input,
             instructions,last ? [] : tools,o.call,signal,o.live);
         } catch (error) {
-          if (last || errorCode(error) !== "model_context_limit" || !evidence.length) throw error;
-          turn = await budgetedTurn(o.state,run,o.model,summaryInput(o.objective,evidence),instructions,[],o.call,signal,o.live);
-          if (turn.calls.length) throw new Error("invalid_final_summary");
+          if (errorCode(error) !== "model_context_limit") throw error;
+          if (evidence.length) {
+            turn = await budgetedTurn(o.state,run,o.model,summaryInput(o.objective,evidence),instructions,[],o.call,signal,o.live);
+            if (turn.calls.length) throw new Error("invalid_final_summary");
+          } else {
+            // Keep complete call/output pairs. The user objective and deterministic budget remain authoritative.
+            const compact:ResponseInput=[input[0],...input.slice(-2)];
+            if(input.length<=3) throw error;
+            turn = await budgetedTurn(o.state,run,o.model,compact,instructions,last ? [] : tools,o.call,signal,o.live);
+            input.splice(1,input.length-1,...compact.slice(1));
+            emit("context_compacted",{retainedToolPairs:1});
+          }
         }
         emit("model_usage",{ model:turn.model, call:index, usage:turn.usage, estimatedMicroUsd:turn.estimatedMicroUsd, ...o.state.balance() });
         if (turn.exceeded) throw new Error("model_usage_limit_exceeded");

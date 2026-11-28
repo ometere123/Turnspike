@@ -61,7 +61,7 @@ async function bounded(response: Response, maximum: number) {
   return Buffer.concat(chunks).toString("utf8");
 }
 
-export function guardedFetch(config: Config): typeof fetch {
+export function guardedFetch(config: {services:readonly Pick<Service,"origin">[];chainId:number}, maximum=65536): typeof fetch {
   const allowed = new Set(config.services.map(s=>s.origin));
   return async (input, options) => {
     if (typeof input !== "string" && !(input instanceof URL)) throw new Error("unsupported_request");
@@ -72,7 +72,7 @@ export function guardedFetch(config: Config): typeof fetch {
     if (local(url) && config.chainId === 31337) {
       const response = await fetch(url,{ ...options, signal, redirect: "manual" });
       if (response.status >= 300 && response.status < 400) { await response.body?.cancel(); throw new Error("redirect_refused"); }
-      return new Response(await bounded(response,65536), { status: response.status, headers: response.headers });
+      return new Response(await bounded(response,maximum), { status: response.status, headers: response.headers });
     }
     if (url.protocol !== "https:") throw new Error("untrusted_destination");
     const result = await lookup(url.hostname,{ family:4 });
@@ -92,7 +92,7 @@ export function guardedFetch(config: Config): typeof fetch {
         let size = 0;
         reply.on("data",(chunk: Buffer) => {
           size += chunk.length;
-          if (size > 65536) { reply.destroy(); rej(new Error("response_limit")); return; }
+          if (size > maximum) { reply.destroy(); rej(new Error("response_limit")); return; }
           chunks.push(chunk);
         });
         reply.on("error",rej);

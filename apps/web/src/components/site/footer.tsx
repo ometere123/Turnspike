@@ -1,10 +1,10 @@
 import Link from "next/link";
-import { config, explorerAddr } from "@/lib/config";
+import { config, deploymentEvidence, explorerAddr } from "@/lib/config";
 import { LogoMark } from "./logo";
 
 const cols = [
-  { title: "Product", links: [["How it works", "/product"], ["Agent Workspace", "/playground"], ["Owner console", "/app"], ["Operations", "/operations"]] },
-  { title: "Build", links: [["Developer guide", "/developers"], ["Security notes", "/security"], ["Mainnet evidence", "/evidence"]] },
+  { title: "Product", links: [["How it works", "/product"], ["Service directory", "/services"], ["Agent Workspace", "/playground"], ["Owner console", "/app"], ["Operations", "/operations"]] },
+  { title: "Build", links: [["Developer guide", "/developers"], ["Sell API access", "/merchant"], ["Security notes", "/security"], ["Mainnet evidence", "/evidence"]] },
   { title: "Project", links: [["About", "/about"]] },
 ] as const;
 
@@ -20,8 +20,8 @@ export function SiteFooter() {
             <span className="text-2xl font-bold [font-stretch:118%]">Turnspike</span>
           </div>
           <dl className="mt-8 grid gap-4 text-sm">
-            <div><dt className="text-white/55">Network</dt><dd className="mt-0.5">QIE Mainnet, chain {config.chainId}</dd></div>
-            <div><dt className="text-white/55">Settlement contract</dt><dd className="mt-0.5"><a className="break-all font-mono text-[13px] underline decoration-white/30 underline-offset-4 hover:decoration-white" href={explorerAddr(config.allowance)} target="_blank" rel="noreferrer">{config.allowance}</a></dd></div>
+            <div><dt className="text-white/55">Product deployment target</dt><dd className="mt-0.5">QIE Mainnet, chain 1990</dd></div>
+            <div><dt className="text-white/55">Mainnet settlement contract</dt><dd className="mt-0.5"><a className="break-all font-mono text-[13px] underline decoration-white/30 underline-offset-4 hover:decoration-white" href={explorerAddr(deploymentEvidence.contract)} target="_blank" rel="noreferrer">{deploymentEvidence.contract}</a></dd></div>
             <div><dt className="text-white/55">Currency</dt><dd className="mt-0.5">QUSDC, 6 decimals</dd></div>
           </dl>
         </div>

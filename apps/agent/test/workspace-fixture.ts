@@ -1,6 +1,7 @@
 // Automated browser harness only. This process never loads the OpenAI key or creates a live adapter.
 import { join } from "node:path";
 import { FileJournal } from "../../../packages/client/src";
+import { Catalog } from "../src/catalog";
 import { fixture } from "./fixture";
 import { DEFAULT_MODEL, type Model } from "../src/model";
 import { paymentRuntime } from "../src/payments";
@@ -47,7 +48,7 @@ async function main() {
       service:"turnspike.qusdc-activity.v1",address:local.target,blocks:100,
     })}]};
   };
-  const {app,cancel}=workspace({state,origin:process.env.WORKSPACE_TEST_ORIGIN!, model:DEFAULT_MODEL,call:fixtureModel,live:false,
+  const {app,cancel}=workspace({state,catalog:new Catalog(state.db,process.env.WORKSPACE_TEST_ORIGIN!),origin:process.env.WORKSPACE_TEST_ORIGIN!, model:DEFAULT_MODEL,call:fixtureModel,live:false,
     enabled:()=>true,grants:["alpha","bravo"].map(id=>({id,hash:sha("local-fixture-grant-"+id+"-0000000000000000"),
       label:"Local funded fixture",mode:"project",dailyRuns:15,runtime,fingerprint:sha(JSON.stringify(runtime.config))}))});
   const server=app.listen(Number(process.env.WORKSPACE_TEST_PORT),"127.0.0.1");

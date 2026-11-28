@@ -59,11 +59,13 @@ async function portFree(port) {
 const art = (p) => JSON.parse(readFileSync(join(root, "artifacts/contracts", p), "utf8"));
 const bin = (dir, ...p) => join(dir, "node_modules", ...p);
 
+const live = process.argv[2] === "phase05-live";
+const liveGrant = live ? randomBytes(32).toString("hex") : "";
 let code = 1;
 try {
   for (const p of [RPC_PORT, GW_PORT, WEB_PORT, WORKSPACE_PORT]) if (!(await portFree(p))) throw new Error(`port ${p} is in use; stop whatever holds it first`);
-  const workspace = start(process.execPath, ["-r", "ts-node/register/transpile-only", "apps/agent/test/workspace-fixture.ts"], {
-    cwd: root, env: { ...process.env, WORKSPACE_TEST_PORT: String(WORKSPACE_PORT), WORKSPACE_TEST_ORIGIN: `http://127.0.0.1:${WEB_PORT}`, TURNSPIKE_LOG: "off" },
+  const workspace = start(process.execPath, ["-r", "ts-node/register/transpile-only", live ? "apps/agent/test/phase05-live-workspace.ts" : "apps/agent/test/workspace-fixture.ts"], {
+    cwd: root, env: { ...process.env, ...(live?{PHASE05_LIVE:"one-browser-run",PHASE05_LIVE_GRANT:liveGrant}:{}), WORKSPACE_TEST_PORT: String(WORKSPACE_PORT), WORKSPACE_TEST_ORIGIN: `http://127.0.0.1:${WEB_PORT}`, TURNSPIKE_LOG: "off" },
   });
   await up(WORKSPACE + "/v1/agent/config", workspace);
 
@@ -131,13 +133,19 @@ try {
   const dirty = git("status", "--porcelain", "--", "apps", "packages", "contracts") !== "";
   console.log(`commit ${git("rev-parse", "HEAD")}${dirty ? " (with uncommitted changes)" : ""}, ${new Date().toISOString()}`);
   if (process.argv[2] === "serve") { console.log(`serving ${`http://127.0.0.1:${WEB_PORT}`} (local chain ${RPC}, gateway ${GW}); paid example ${bought.payment.txHash}; Ctrl+C stops`); await new Promise(() => {}); }
-  const record = process.argv[2] === "record"; // see record.mjs; RECORD_TERMINAL is the saved output of examples/end-to-end/run.mjs
-  // Not spawnSync: that would stop this process from draining the output of the node and the servers, and block them.
-  const child = spawn(process.execPath, record ? [join(here, "record.mjs"), "local"] : [bin(here, "@playwright/test/cli.js"), "test", ...process.argv.slice(2)], {
-    cwd: here, stdio: "inherit",
-    env: { ...process.env, E2E_BASE_URL: `http://127.0.0.1:${WEB_PORT}`, E2E_WORKSPACE: WORKSPACE, E2E_RPC: RPC, E2E_GW: GW, E2E_TOKEN: TOKEN, E2E_VAULT: VAULT, E2E_MERCHANT: MERCHANT, E2E_PAID_TX: bought.payment.txHash, E2E_PAID_ID: bought.payment.requestId, E2E_PLAIN_TX: plain.hash, E2E_REVERT_TX: refused.hash },
-  });
-  code = await new Promise((res) => child.on("exit", (c) => res(c ?? 1)));
+  if (live) {
+    const {verifyLive}=await import("./phase05-live.mjs");
+    await verifyLive({base:`http://127.0.0.1:${WEB_PORT}`,api:WORKSPACE,grant:liveGrant,output:join(here,"results","phase05")});
+    code=0;
+  } else {
+    const record = process.argv[2] === "record"; // see record.mjs; RECORD_TERMINAL is the saved output of examples/end-to-end/run.mjs
+    // Not spawnSync: that would stop this process from draining the output of the node and the servers, and block them.
+    const child = spawn(process.execPath, record ? [join(here, "record.mjs"), "local"] : [bin(here, "@playwright/test/cli.js"), "test", ...process.argv.slice(2)], {
+      cwd: here, stdio: "inherit",
+      env: { ...process.env, E2E_BASE_URL: `http://127.0.0.1:${WEB_PORT}`, E2E_WORKSPACE: WORKSPACE, E2E_RPC: RPC, E2E_GW: GW, E2E_TOKEN: TOKEN, E2E_VAULT: VAULT, E2E_MERCHANT: MERCHANT, E2E_PAID_TX: bought.payment.txHash, E2E_PAID_ID: bought.payment.requestId, E2E_PLAIN_TX: plain.hash, E2E_REVERT_TX: refused.hash },
+    });
+    code = await new Promise((res) => child.on("exit", (c) => res(c ?? 1)));
+  }
 } catch (e) {
   console.error(e);
 } finally { stopAll(); }

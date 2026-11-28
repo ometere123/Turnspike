@@ -81,7 +81,7 @@ export default function DevelopersPage() {
             <H id="overview">Overview</H>
             <p className="text-muted-foreground">An unpaid request gets an HTTP 402 challenge. The agent pays through the allowance contract on QIE Mainnet (chain {config.chainId}) in QUSDC, then retries with an <code className="font-mono text-sm">X-Payment</code> header. The seller verifies the receipt on chain, binds the payment to one resource, stores the response and sends it. The owner&apos;s limits are enforced by the contract, not by the agent. This is a Turnspike-specific format and is not x402-compatible.</p>
             <ul className="divide-y rounded-md border border-t-2 border-t-foreground bg-card">
-              {[["API providers", "#integrate", "Protect a route with @turnspike-qie/middleware, set a price, receive QUSDC."], ["Agent builders", "#agents", "Pay for APIs automatically with @turnspike-qie/client, inside a policy you set."], ["AI app users", "#mcp", "Use Turnspike from Claude, Cursor or another MCP app. A person confirms each payment."], ["Owners", "/app", "Fund an allowance, set caps and merchants, pause or revoke, in the web console."]].map(([t, h, d]) => (
+              {[["API providers", "/merchant", "Protect a route with @turnspike-qie/middleware, set a price, receive QUSDC."], ["Agent builders", "#agents", "Pay for APIs automatically with @turnspike-qie/client, inside a policy you set."], ["AI app users", "#mcp", "Use Turnspike from Claude, Cursor or another MCP app. A person confirms each payment."], ["Owners", "/app", "Fund an allowance, set caps and merchants, pause or revoke, in the web console."]].map(([t, h, d]) => (
                 <li key={t} className="grid gap-x-6 gap-y-1 px-4 py-3 sm:grid-cols-[10rem_1fr]">
                   {h.startsWith("#") ? <a className="link font-semibold" href={h}>{t}</a> : <Link className="link font-semibold" href={h}>{t}</Link>}
                   <p className="text-sm text-muted-foreground">{d}</p>
@@ -134,7 +134,7 @@ export default function DevelopersPage() {
           <section className="space-y-4">
             <H id="examples">Examples</H>
             <ul className="space-y-2.5 text-sm">
-              {[["examples/express-api", "A seller: two priced routes with validation and reconciliation."], ["examples/node-agent", "A buyer: pays a Turnspike API with the client SDK. This program bought from the hosted gateway on mainnet (evidence M8)."], ["examples/end-to-end", "Seller and agent together on a local chain, using the built packages. Runs in CI."]].map(([p, d]) => (
+              {[["examples/seller-starter", "A standalone paid GET seller with receipt verification and durable delivery."], ["examples/express-api", "A seller: two priced routes with validation and reconciliation."], ["examples/node-agent", "A buyer: pays a Turnspike API with the client SDK. This program bought from the hosted gateway on mainnet (evidence M8)."], ["examples/end-to-end", "Seller and agent together on a local chain, using the built packages. Runs in CI."]].map(([p, d]) => (
                 <li key={p}><FileLink href={repoFile(p)}>{p}</FileLink><span className="ml-2 text-muted-foreground">{d}</span></li>
               ))}
             </ul>
