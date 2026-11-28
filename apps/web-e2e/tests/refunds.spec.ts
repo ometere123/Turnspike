@@ -33,6 +33,10 @@ test("requests a full refund and displays the independently verified merchant re
   await expect(page.getByText("Status: incomplete",{exact:true})).toBeVisible({timeout:12000});
   await expect(page.getByText("Refund confirmed",{exact:true})).toBeVisible({timeout:12000});
   await expect(page.getByText("The vault allowance was not restored.",{exact:false})).toBeVisible();
+  await expect(page.getByText("Settlement: confirmed · Delivery: undelivered")).toBeVisible();
+  await expect(page.getByText("Net retained resource charge: 0 QUSDC.",{exact:false})).toBeVisible();
+  await expect(page.getByText("Refund request submitted.",{exact:true})).toHaveCount(0);
+  await expect(page.getByText("paid pending",{exact:false})).toHaveCount(0);
   await expect(page.getByRole("button",{name:"Recover purchase"})).toHaveCount(0);
   await page.screenshot({path:info.outputPath("phase07-refund-desktop.png"),fullPage:true});
   await page.setViewportSize({width:390,height:844});

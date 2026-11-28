@@ -51,3 +51,5 @@ Open /services to inspect published services and /merchant to register a seller.
 The native QIE Wallet, merchant QIE ID association and official public read tools are documented with separate local and live evidence in [Phase 06](docs/HACKATHON_PHASE_06.md).
 
 [Phase 07](docs/HACKATHON_PHASE_07.md) records local recovery and separately verified merchant refunds using mock QUSDC. Repayment goes to the owner wallet. The original vault debit remains recorded.
+
+[Phase 08](docs/HACKATHON_PHASE_08.md) verifies standard x402 prerequisites read-only and records the release NO-GO. Turnspike uses its custom HTTP 402 protocol and deployed allowance vault.

@@ -12,7 +12,7 @@ const tokenAbi=new Interface([
 ]);
 const hashPattern=/^0x[a-f0-9]{64}$/i;
 const eq=(a:string,b:string)=>a.toLowerCase()===b.toLowerCase();
-export type RefundNetwork={rpc:string;chainId:number;contract:string;token:string;merchant:string;confirmations:number};
+export type RefundNetwork={rpc:string;chainId:number;contract:string;token:string;merchant:string;confirmations:number;allowRequests?:boolean;allowApproval?:boolean};
 type Paid={chainId:number;contract:string;token:string;merchant:string;owner:string;agent:string;amount:string;requestId:string;txHash:string;logIndex:number;blockNumber:number;blockHash:string};
 type Intent={version:1;id:string;chainId:number;contract:string;merchant:string;nonce:number;anchor:number;expires:number;to:string;data:string;originalTx:string;originalLog:number};
 export type RefundRecord=Paid & {id:string;purchaseKey:string;reason:string;state:string;delivery:string;created:string;updated:string;
@@ -97,10 +97,13 @@ export class Refunds {
       throw new Error("delivery_attempt_required");
   }
   async request(input:{txHash:string;requestId:string;purchaseKey:string;owner:string;agent:string;merchant:string;amount:string;reason:string}){
+    if(this.network.allowRequests===false) throw new Error("refund_requests_disabled");
+    if(this.store.financialHold()) throw new Error("financial_restore_hold");
     const paid=await this.original(input.txHash,input.requestId);
     if(!eq(paid.owner,input.owner)||!eq(paid.agent,input.agent)||!eq(paid.merchant,input.merchant)||paid.amount!==input.amount ||
       !/^[a-f0-9]{64}$/.test(input.purchaseKey)||!input.reason.trim()||input.reason.length>300) throw new Error("invalid_refund_request");
     return this.store.db.transaction(()=>{
+      if(this.store.financialHold()) throw new Error("financial_restore_hold");
       const existing=this.forPurchase(input.purchaseKey,input.owner,input.agent);
       if(existing)return existing;
       this.failedDelivery(paid);
@@ -114,6 +117,8 @@ export class Refunds {
     }).immediate();
   }
   async intent(id:string){
+    if(this.network.allowApproval===false) throw new Error("refund_approval_disabled");
+    if(this.store.financialHold()) throw new Error("financial_restore_hold");
     const row=this.get(id);
     if(row.state!=="REQUESTED") throw new Error("refund_not_requestable");
     await this.original(row.txHash,row.requestId);
@@ -136,6 +141,7 @@ export class Refunds {
       !eq(verifyMessage(this.message(intent),signature),expected.merchant)) throw new Error("refund_authorization_invalid");
     return this.store.db.transaction(()=>{
       const row=this.get(id);
+      if(this.store.financialHold()) throw new Error("financial_restore_hold");
       if(row.state!=="REQUESTED") throw new Error("refund_already_decided");
       this.failedDelivery(row);
       this.store.db.prepare("INSERT INTO refund_nonces(chainId,merchant,nonce,refundId) VALUES(?,?,?,?)")
@@ -155,14 +161,21 @@ export class Refunds {
   }
   async reconcile(id:string,hash:string){
     const row=this.get(id);
-    if(!hashPattern.test(hash)||!row.intent||!row.signature||!["SUBMISSION_UNCERTAIN","SUBMISSION_PENDING","REFUND_CONFIRMED"].includes(row.state)||
+    if(!hashPattern.test(hash)||!row.intent||!row.signature||!["SUBMISSION_UNCERTAIN","SUBMISSION_PENDING","REFUND_CONFIRMED","CONFIRMATION_REVIEW"].includes(row.state)||
       (row.refundTx&&!eq(row.refundTx,hash))) throw new Error("invalid_refund_submission");
     hash=hash.toLowerCase();
     if(row.state==="REFUND_CONFIRMED"){
-      await this.original(row.txHash,row.requestId);
-      const current=await this.canonical(hash);
-      if(current?.status!==1||current.blockHash!==row.refundBlockHash)throw new Error("refund_confirmation_needs_review");
-      return this.view(row);
+      const original=await this.original(row.txHash,row.requestId).catch(error=>{
+        if(error instanceof Error&&["payment_unverified","payment_event_unverified"].includes(error.message)) return null;
+        throw error;
+      });
+      const current=original?await this.canonical(hash):null;
+      if(current?.status===1 && current.blockHash===row.refundBlockHash) return this.view(row);
+      return this.store.db.transaction(()=>{
+        const latest=this.get(id);
+        if(latest.state==="REFUND_CONFIRMED") this.update(latest,"CONFIRMATION_REVIEW","Previous refund confirmation is no longer supported by the current canonical receipt view");
+        return this.view(latest);
+      }).immediate();
     }
     await this.original(row.txHash,row.requestId);
     const tx=await this.provider.getTransaction(hash);
@@ -179,6 +192,7 @@ export class Refunds {
       const current=this.get(id);
       if(current.refundTx&&!eq(current.refundTx,hash))throw new Error("refund_transaction_conflict");
       if(current.state==="REFUND_CONFIRMED"||current.state==="FAILED")return this.view(current);
+      if(current.state==="CONFIRMATION_REVIEW"&&(!receipt||receipt.status!==1))return this.view(current);
       current.refundTx=hash;
       current.refundLog=event?transfers[0].index:null;
       current.refundBlock=receipt?.blockNumber??null;

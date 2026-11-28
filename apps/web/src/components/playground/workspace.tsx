@@ -171,7 +171,7 @@ function Connected({grant,disconnect}:{grant:string;disconnect:()=>void}) {
   }
   async function action(path:string,body:unknown) {
     setBusy(true);setError("");setNotice("");
-    try {await request(grant,"/runs/"+selected+path,body);setNotice(path==="/cancel"?"Cancellation requested. Submitted payments can still settle.":path==="/refunds"?"Refund requested. Merchant approval is required.":"Recovery requested.");}
+    try {await request(grant,"/runs/"+selected+path,body);setNotice(path==="/cancel"?"Cancellation requested. Submitted payments can still settle.":path==="/refunds"?"Refund request submitted.":"Recovery requested.");}
     catch(e){setError((e as Error).message);}
     finally{setBusy(false);}
   }
@@ -192,7 +192,7 @@ function Connected({grant,disconnect}:{grant:string;disconnect:()=>void}) {
       <Button variant="secondary" onClick={disconnect}>Disconnect</Button>
     </div>
     {error&&<p role="alert" className="rounded-md border border-danger/50 p-3 text-sm">{error}</p>}
-    {notice&&<p role="status" className="text-sm">{notice}</p>}
+    {notice&& !(notice==="Refund request submitted."&&run?.refunds?.some(refund=>refund.state!=="REQUESTED")) &&<p role="status" className="text-sm">{notice}</p>}
     {!setup&&error&&<Button variant="secondary" onClick={()=>{setError("");reconnect(n=>n+1);}}>Retry connection</Button>}
     {setup&&<div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.8fr)]">
       <form onSubmit={submit} className={panel+" space-y-4"}>
@@ -252,7 +252,7 @@ function Connected({grant,disconnect}:{grant:string;disconnect:()=>void}) {
         {run.purchases.length>0&&<ul aria-label="Purchases" className="space-y-3 text-sm">{run.purchases.map(p=>{
           const refund=run.refunds?.find(r=>r.purchaseKey===p.key);
           return <li key={p.key} className="break-words border-t pt-2">
-          <strong>{p.service}</strong> · {units(p.amount)} QUSDC · {words(p.status)}
+          <strong>{p.service}</strong> · {units(p.amount)} QUSDC · {refund?.state==="REFUND_CONFIRMED"?"settlement refunded":words(p.status)}
           <div>Settlement: {["delivered","paid_pending"].includes(p.status)?"confirmed":p.status==="refused"?"refused":"unverified"} · Delivery: {refund?.state==="REFUND_CONFIRMED"?"undelivered":p.status==="delivered"?"delivered":p.status==="paid_pending"?"pending":"unverified"}</div>
           {p.hash&&<div className="break-all font-mono">{p.hash}</div>}
           {p.hash&&setup.chainId===1990&&["delivered","paid_pending"].includes(p.status)&&<a className="underline" href={"https://mainnet.qie.digital/tx/"+p.hash} target="_blank" rel="noreferrer">Inspect on QIE explorer</a>}
@@ -260,7 +260,7 @@ function Connected({grant,disconnect}:{grant:string;disconnect:()=>void}) {
             <strong>Refund {refund.state==="REFUND_CONFIRMED"?"confirmed":words(refund.state.toLowerCase())}</strong>
             <p>{units(refund.amount)} QUSDC · Original owner <span className="break-all">{refund.owner}</span></p>
             {refund.refundTx&&<p className="break-all font-mono">{refund.refundTx}</p>}
-            {refund.state==="REFUND_CONFIRMED"&&<p>Repaid to the owner wallet. The vault allowance was not restored. The original resource remains undelivered.</p>}
+            {refund.state==="REFUND_CONFIRMED"&&<p>Net retained resource charge: 0 QUSDC. Repaid to the owner wallet. The vault allowance was not restored. Gas and model usage are outside this refund.</p>}
             <details><summary>Refund history</summary><ul>{refund.history.map((item,i)=><li key={i}>{item.note}</li>)}</ul></details>
           </div>}
           {!run.active&&run.refundsEnabled&&!refund&&p.status==="paid_pending"&&<form className="my-3 flex flex-wrap items-end gap-2"

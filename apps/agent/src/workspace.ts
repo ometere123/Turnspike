@@ -24,7 +24,7 @@ export function workspace(options: { state:State; refunds?:Refunds; refundOrigin
     CREATE TABLE IF NOT EXISTS workspace_resumes (grantId TEXT NOT NULL, created TEXT NOT NULL);
   `);
   // Recover a stale CLI or server process lease. A live process keeps its lease.
-  try { state.acquire()(); } catch (e) { if (errorCode(e)!=="agent_busy") throw e; }
+  try { state.acquire()(); } catch (e) { if (!["agent_busy","financial_restore_hold"].includes(errorCode(e))) throw e; }
   const app=express();
   app.disable("x-powered-by");
   const active=new Map<string,AbortController>();
@@ -83,7 +83,8 @@ export function workspace(options: { state:State; refunds?:Refunds; refundOrigin
   const grantFor=(res:express.Response)=>res.locals.grant as Grant;
   const linked=(id:string,grant:Grant)=>!!state.db.prepare("SELECT run FROM workspace_runs JOIN runs ON runs.id=run WHERE run=? AND grantId=? AND runs.config=?")
     .get(id,grant.id,grant.fingerprint);
-  const watch=(controller:AbortController)=>setInterval(()=>{if(!options.enabled())controller.abort();},250).unref();
+  const enabled=()=>!state.financialHold()&&options.enabled();
+  const watch=(controller:AbortController)=>setInterval(()=>{if(!enabled())controller.abort();},250).unref();
   const quota=(grant:Grant)=>{
     const day=new Date().toISOString().slice(0,10);
     const {n}=state.db.prepare(`SELECT (SELECT count(*) FROM workspace_runs WHERE grantId=? AND created>=?) +
@@ -105,13 +106,13 @@ export function workspace(options: { state:State; refunds?:Refunds; refundOrigin
     }):[];
     const refunded=refundRecords.some(refund=>refund.state==="REFUND_CONFIRMED");
     const incomplete=refunded&&row.status==="delivery_pending";
-    return {originalExecutionStatus:row.status,refundsEnabled:!!options.refunds&&!!options.refundOrigin,refunds:refundRecords,id:row.id,objective:row.objective,status:incomplete?"incomplete":row.status,result:incomplete?"Delivery failed. The merchant refunded the payment to the owner wallet.":row.result,budgetBase:row.budget,model:row.model,
+    return {originalExecutionStatus:row.status,refundsEnabled:!!options.refunds&&!!options.refundOrigin&&options.refunds.network.allowRequests!==false&&!state.financialHold(),refunds:refundRecords,id:row.id,objective:row.objective,status:incomplete?"incomplete":row.status,result:incomplete?"Delivery failed. The merchant refunded the payment to the owner wallet.":row.result,budgetBase:row.budget,model:row.model,
       confirmedBase,uncertainBase,remainingBase:Math.max(0,row.budget-committed),purchases,modelMicroUsd:cost,active:active.has(id)};
   }
   app.get("/v1/agent/config",(_req,res)=>{
     const g=grantFor(res), c=g.runtime.config;
     res.json({label:g.label,mode:g.mode,chainId:c.chainId,owner:c.owner,agent:c.agent,budgetBase:c.budgetBase,maxPriceBase:c.maxPriceBase,
-      maxGasWei:c.maxGasWei,reserveGasWei:c.reserveGasWei,model:options.model,enabled:options.enabled(),fixture:!options.live,publicQie:!!options.publicQie,
+      maxGasWei:c.maxGasWei,reserveGasWei:c.reserveGasWei,model:options.model,enabled:enabled(),fixture:!options.live,publicQie:!!options.publicQie,
       services:c.services.filter(g.runtime.available).map(inspect)});
   });
   app.get("/v1/agent/policy",async (_req,res)=>{
@@ -136,7 +137,7 @@ export function workspace(options: { state:State; refunds?:Refunds; refundOrigin
       if (prior.objective!==objective || prior.budget!==budgetBase) return void reject(res,409,"request_id_conflict");
       return void res.json({id:duplicate.run});
     }
-    if (!options.enabled()) return void reject(res,503,"execution_disabled");
+    if (!enabled()) return void reject(res,503,"execution_disabled");
     if (active.size) return void reject(res,409,"agent_busy");
     const controller=new AbortController();
     let id:string|undefined;
@@ -169,6 +170,7 @@ export function workspace(options: { state:State; refunds?:Refunds; refundOrigin
   });
   // Cursor polling gives reconnectable, bounded batches without long-lived private sockets.
   app.post("/v1/agent/runs/:id/refunds",owns,async(req,res)=>{
+    if(state.financialHold())return void reject(res,503,"financial_restore_hold");
     if(!options.refunds||!options.refundOrigin)return void reject(res,503,"refunds_unavailable");
     const input=z.object({purchaseKey:z.string().regex(/^[a-f0-9]{64}$/),reason:z.string().trim().min(1).max(300)}).strict().safeParse(req.body);
     if(!input.success)return void reject(res,400,"invalid_refund_request");
@@ -200,7 +202,7 @@ export function workspace(options: { state:State; refunds?:Refunds; refundOrigin
   app.post("/v1/agent/runs/:id/resume",owns,(req,res)=>{
     const grant=grantFor(res), id=req.params.id, input=resumeSchema.safeParse(req.body);
     if (!input.success) return void reject(res,400,"invalid_recovery");
-    if (!options.enabled()) return void reject(res,503,"execution_disabled");
+    if (!enabled()) return void reject(res,503,"execution_disabled");
     if (active.size) return void reject(res,409,"agent_busy");
     const row=state.run(id)!;
     if (row.config!==grant.fingerprint) return void reject(res,409,"recovery_configuration_mismatch");

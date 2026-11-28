@@ -73,3 +73,5 @@ Use /services to inspect published service definitions and /merchant to register
 The owner console and merchant verification support native QIE Wallet. The operator can verify an optional merchant .qie association separately and enable read-only public QIE Wallet MCP tools for authorized agent sessions. See [Phase 06](docs/HACKATHON_PHASE_06.md) for boundaries and verification.
 
 Merchant-authorized full refunds are available against the authoritative Express delivery store. The workspace requests a refund and the protected merchant CLI verifies a separately signed wallet transfer. See [Phase 07](docs/HACKATHON_PHASE_07.md).
+
+The supported wire protocol is custom HTTP 402 commerce using turnspike/1. See the [Phase 08 standards decision and restore procedure](docs/HACKATHON_PHASE_08.md).

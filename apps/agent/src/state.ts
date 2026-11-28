@@ -19,6 +19,7 @@ export class State {
     this.db.pragma("synchronous = FULL");
     this.db.pragma("busy_timeout = 5000");
     this.db.exec(`
+      CREATE TABLE IF NOT EXISTS operational_holds (name TEXT PRIMARY KEY);
       CREATE TABLE IF NOT EXISTS session (id INTEGER PRIMARY KEY CHECK(id=1), pid INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS runs (id TEXT PRIMARY KEY, objective TEXT, model TEXT, budget INTEGER, config TEXT,
         status TEXT, created TEXT, completed TEXT, result TEXT);
@@ -28,8 +29,10 @@ export class State {
       CREATE TABLE IF NOT EXISTS events (seq INTEGER PRIMARY KEY AUTOINCREMENT, run TEXT, at TEXT, type TEXT, data TEXT);
     `);
   }
+  financialHold(){return !!this.db.prepare("SELECT 1 FROM operational_holds WHERE name='restore'").get();}
   acquire() {
     this.db.transaction(() => {
+      if(this.financialHold()) throw new Error("financial_restore_hold");
       const row = this.db.prepare("SELECT pid FROM session WHERE id=1").get() as { pid: number } | undefined;
       if (row) {
         try { process.kill(row.pid, 0); } catch (e) {

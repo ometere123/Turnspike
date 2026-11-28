@@ -58,3 +58,7 @@ JSON lines on stdout: `payment_state` transitions, `challenge_issued`, `delivery
 ### Merchant refund operations
 
 Use the protected refund CLI to review failed delivery, verify the merchant-signed transfer and scan bounded orphan windows. An unseen transaction remains unresolved. Keep every delivery worker on refund-aware middleware while the authoritative store contains fenced records. See [Phase 07](HACKATHON_PHASE_07.md).
+
+### Financial restore hold
+
+Use the paired gateway, agent and SDK journal backup and restore workflow in [Phase 08](HACKATHON_PHASE_08.md). Restores default to a financial hold. Preserve known unresolved refunds and verify the loss window before reopening. Keep the refund fence active when new refunds are disabled.

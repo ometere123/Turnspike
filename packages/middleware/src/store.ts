@@ -70,6 +70,19 @@ export class Store {
       CREATE TABLE IF NOT EXISTS refund_events(seq INTEGER PRIMARY KEY,refundId TEXT NOT NULL,state TEXT NOT NULL,at TEXT NOT NULL,note TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS payment_orphans(txHash TEXT NOT NULL,logIndex INTEGER NOT NULL,record TEXT NOT NULL,PRIMARY KEY(txHash,logIndex));
       CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT NOT NULL);
+      CREATE TRIGGER IF NOT EXISTS refund_delivery_fence BEFORE UPDATE OF state ON payments
+      WHEN NEW.state='DELIVERING' AND EXISTS(
+        SELECT 1 FROM refunds WHERE requestId=NEW.requestId AND state NOT IN ('REQUESTED','REJECTED')
+      ) BEGIN SELECT RAISE(ABORT,'refund_blocks_delivery'); END;
+      CREATE TRIGGER IF NOT EXISTS restored_payment_insert BEFORE INSERT ON payments
+      WHEN EXISTS(SELECT 1 FROM meta WHERE k='financialRestoreHold')
+      BEGIN SELECT RAISE(ABORT,'financial_restore_hold'); END;
+      CREATE TRIGGER IF NOT EXISTS restored_payment_update BEFORE UPDATE ON payments
+      WHEN EXISTS(SELECT 1 FROM meta WHERE k='financialRestoreHold')
+      BEGIN SELECT RAISE(ABORT,'financial_restore_hold'); END;
+      CREATE TRIGGER IF NOT EXISTS restored_payment_delete BEFORE DELETE ON payments
+      WHEN EXISTS(SELECT 1 FROM meta WHERE k='financialRestoreHold')
+      BEGIN SELECT RAISE(ABORT,'financial_restore_hold'); END;
     `);
     const cols = (this.db.prepare("PRAGMA table_info(payments)").all() as { name: string }[]).map((c) => c.name);
     for (const [c, t] of [["agent", "TEXT"], ["leaseUntil", "INTEGER"], ["leaseToken", "TEXT"], ["responseEncoding", "TEXT"], ["responseHeaders", "TEXT"]]) {
@@ -78,6 +91,7 @@ export class Store {
     this.db.exec("CREATE INDEX IF NOT EXISTS payments_open ON payments(state, expiresAt)");
   }
 
+  financialHold(){return this.getMeta("financialRestoreHold")!==undefined;}
   private now() {
     return Math.floor(Date.now() / 1000);
   }
@@ -125,7 +139,7 @@ export class Store {
       if (!row) return null;
       const t = this.now();
       const free = row.state === "PAID_CONFIRMED" || (row.state === "DELIVERING" && (row.leaseUntil ?? 0) < t);
-      if (!free || this.db.prepare("SELECT 1 FROM refunds WHERE requestId=? AND state NOT IN ('REQUESTED','REJECTED')").get(requestId)) return null;
+      if (this.financialHold() || !free || this.db.prepare("SELECT 1 FROM refunds WHERE requestId=? AND state NOT IN ('REQUESTED','REJECTED')").get(requestId)) return null;
       const token = randomBytes(16).toString("hex");
       this.db.prepare("UPDATE payments SET state='DELIVERING', leaseUntil=?, leaseToken=?, updatedAt=? WHERE requestId=?").run(t + leaseSeconds, token, t, requestId);
       this.log(requestId, row.state, "DELIVERING", row.state === "DELIVERING" ? "lease_expired_retry" : "claimed");

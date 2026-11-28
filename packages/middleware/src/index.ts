@@ -196,6 +196,7 @@ export function turnspike(cfg: TurnspikeConfig): TurnspikeMiddleware {
 
       const m = matchRule(cfg.prices, req.path);
       if (!m) return next(); // free route
+      if (store.financialHold()) return fail(res,503,{error:"financial_restore_hold"});
       res.setHeader("x-correlation-id", correlationId);
       const { rule } = m;
       // Invalid input is refused before anything is charged, on both the challenge and the redemption path.
@@ -374,6 +375,7 @@ export function turnspike(cfg: TurnspikeConfig): TurnspikeMiddleware {
   const mw = handler as TurnspikeMiddleware;
   mw.store = store;
   mw.reconcile = async ({ lookbackBlocks = 50_000 } = {}) => {
+    if(store.financialHold()) return {scannedTo:-1,recovered:0};
     const wanted = store.unpaidIds();
     const head = await providers[0].getBlockNumber().catch(() => null);
     const saved = store.getMeta("reconciledBlock");
@@ -400,7 +402,7 @@ export function turnspike(cfg: TurnspikeConfig): TurnspikeMiddleware {
     emit({ evt: "reconciled", fromBlock: from, toBlock: r.toBlock, recovered });
     return { scannedTo: r.toBlock, recovered };
   };
-  mw.purge = () => store.purgeUnpaid({ retentionSeconds: retention, paymentGraceSeconds: paymentGrace });
+  mw.purge = () => store.financialHold()?0:store.purgeUnpaid({ retentionSeconds: retention, paymentGraceSeconds: paymentGrace });
   mw.close = () => {
     for (const p of providers) p.destroy();
     if (!cfg.store) store.close();

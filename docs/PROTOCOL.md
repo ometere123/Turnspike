@@ -43,3 +43,7 @@ The seller stores the response (byte-exact, allowlisted headers) before sending 
 - The payer trusts the contract code (verified source, no admin), the QUSDC token, and the seller to deliver after payment; payment is not escrow and cannot be reversed by the protocol.
 - The seller trusts its RPC providers for receipts and logs (two providers with failover; finality is probabilistic and only measured, see `evidence/M6_finality_observation.md`).
 - The agent trusts its own configuration: payee allowlist, network constants and price ceiling. It never trusts addresses supplied by a 402.
+
+### Interoperability
+
+turnspike/1 uses a custom HTTP 402 challenge and an X-Payment proof after an independently verified vault payment. Standard x402 v2 clients use different transport fields and settlement mechanisms. Use the Turnspike SDK, CLI or middleware examples for this protocol. See the [release decision](X402_DECISION.md).
