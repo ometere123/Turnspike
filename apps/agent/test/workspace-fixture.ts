@@ -1,4 +1,7 @@
 // Automated browser harness only. This process never loads the OpenAI key or creates a live adapter.
+import express from "express";
+import { HDNodeWallet } from "ethers";
+import { Refunds } from "../../../packages/middleware/src/refunds";
 import { join } from "node:path";
 import { FileJournal } from "../../../packages/client/src";
 import { Catalog } from "../src/catalog";
@@ -12,6 +15,7 @@ async function main() {
   const local=await fixture();
   const state=new State(join(local.directory,"workspace.sqlite"));
   const runtime=paymentRuntime(local.config,local.agent.privateKey,state,new FileJournal(join(local.directory,"purchases.json")));
+  const refunds=new Refunds(local.gw.store,{...local.config,merchant:local.config.services[0].merchant,confirmations:1});
   let outageUntil=0;
   const networkFetch=globalThis.fetch;
   globalThis.fetch=async (input,init)=>{
@@ -44,15 +48,34 @@ async function main() {
     }
     const name=names[count];
     if(name==="purchase_service" && objective.includes("recover delivery")) outageUntil=Date.now()+13_000;
+    if(name==="purchase_service" && objective.includes("permanent failure")) outageUntil=Date.now()+180_000;
     return {...base,text:"",calls:[{name,id:"call_fixture_"+count,arguments:count<2?"{}":JSON.stringify({
       service:"turnspike.qusdc-activity.v1",address:local.target,blocks:100,
     })}]};
   };
-  const {app,cancel}=workspace({state,catalog:new Catalog(state.db,process.env.WORKSPACE_TEST_ORIGIN!),origin:process.env.WORKSPACE_TEST_ORIGIN!, model:DEFAULT_MODEL,call:fixtureModel,live:false,
+  const {app,cancel}=workspace({state,refunds,refundOrigin:local.config.services[0].origin,catalog:new Catalog(state.db,process.env.WORKSPACE_TEST_ORIGIN!),origin:process.env.WORKSPACE_TEST_ORIGIN!, model:DEFAULT_MODEL,call:fixtureModel,live:false,
     enabled:()=>true,grants:["alpha","bravo"].map(id=>({id,hash:sha("local-fixture-grant-"+id+"-0000000000000000"),
       label:"Local funded fixture",mode:"project",dailyRuns:15,runtime,fingerprint:sha(JSON.stringify(runtime.config))}))});
+  // Test harness only. The production workspace exposes no merchant signing endpoint.
+  app.post("/fixture/refund/:id",express.json(),async(req,res)=>{
+    if(req.get("x-local-fixture")!=="test-refund-operator")return void res.sendStatus(403);
+    try{
+      const row=refunds.get(req.params.id);
+      const merchant=HDNodeWallet.fromPhrase("test test test test test test test test test test test junk",undefined,"m/44'/60'/0'/0/2").connect(local.provider);
+      const balances=async()=>({owner:String(await local.token.balanceOf(row.owner)),merchant:String(await local.token.balanceOf(row.merchant)),
+        vault:String((await local.vault.account(row.owner)).balance)});
+      const before=await balances();
+      const intent=await refunds.intent(row.id);
+      const tx=await refunds.approve(row.id,intent,await merchant.signMessage(refunds.message(intent)));
+      const sent=await merchant.sendTransaction({to:tx.to,data:tx.data,nonce:tx.nonce,value:0});
+      await sent.wait();
+      const confirmed=await refunds.reconcile(row.id,sent.hash);
+      outageUntil=0;
+      res.json({before,after:await balances(),confirmed});
+    }catch {res.sendStatus(409);}
+  });
   const server=app.listen(Number(process.env.WORKSPACE_TEST_PORT),"127.0.0.1");
-  const stop=async()=>{cancel();server.close();runtime.close();await local.stop();state.db.close();};
+  const stop=async()=>{cancel();server.close();runtime.close();refunds.close();await local.stop();state.db.close();};
   process.once("SIGTERM",()=>void stop());
   process.once("SIGINT",()=>void stop());
 }

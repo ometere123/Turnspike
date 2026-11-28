@@ -256,6 +256,8 @@ export function turnspike(cfg: TurnspikeConfig): TurnspikeMiddleware {
       const cur = store.get(requestId)!;
       if (cur.state === "DELIVERED") return replay(res, cur);
       const leaseToken = store.claimDelivery(requestId, lease);
+      if (!leaseToken && store.db.prepare("SELECT 1 FROM refunds WHERE requestId=? AND state NOT IN ('REQUESTED','REJECTED')").get(requestId))
+        return fail(res,409,{status:"pending",why:"refund_blocks_delivery"});
       if (!leaseToken) return fail(res, 202, { status: "pending", why: "delivering", retryAfter });
       emit({ evt: "delivery_started", correlationId, requestId, txHash: cur.txHash });
       deliver(req, res, next, requestId, leaseToken, correlationId);

@@ -6,6 +6,7 @@ import { type Model, type ModelId } from "./model";
 import { errorCode, type paymentRuntime } from "./payments";
 import { inspect } from "./registry";
 import type { Catalog } from "./catalog";
+import type { Refunds } from "../../../packages/middleware/src/refunds";
 import type { State } from "./state";
 
 export type Grant = {
@@ -16,7 +17,7 @@ export const sha = (value: string) => createHash("sha256").update(value).digest(
 const startSchema = z.object({objective:z.string().trim().min(1).max(1800),budgetBase:z.number().int().min(0),requestId:z.string().uuid()}).strict();
 const resumeSchema = z.object({purchaseKey:z.string().regex(/^[a-f0-9]{64}$/).optional()}).strict();
 
-export function workspace(options: { state:State; catalog?:Catalog; publicQie?:boolean; grants:Grant[]; origin:string; model:ModelId; call:Model; live:boolean; enabled:()=>boolean }) {
+export function workspace(options: { state:State; refunds?:Refunds; refundOrigin?:string; catalog?:Catalog; publicQie?:boolean; grants:Grant[]; origin:string; model:ModelId; call:Model; live:boolean; enabled:()=>boolean }) {
   const {state}=options;
   state.db.exec(`
     CREATE TABLE IF NOT EXISTS workspace_runs (run TEXT PRIMARY KEY, grantId TEXT NOT NULL, requestId TEXT NOT NULL, created TEXT NOT NULL, UNIQUE(grantId,requestId));
@@ -96,7 +97,15 @@ export function workspace(options: { state:State; catalog?:Catalog; publicQie?:b
     const uncertainBase=purchases.filter(p=>["held","uncertain"].includes(p.status)).reduce((sum,p)=>sum+p.amount,0);
     const committed=purchases.reduce((sum,p)=>sum+p.amount,0);
     const {cost}=state.db.prepare("SELECT COALESCE(SUM(cost),0) cost FROM calls WHERE run=?").get(id) as {cost:number};
-    return {id:row.id,objective:row.objective,status:row.status,result:row.result,budgetBase:row.budget,model:row.model,
+    const refundRecords=options.refunds?purchases.flatMap(p=>{
+      const config=options.grants.find(g=>g.fingerprint===row.config)?.runtime.config;
+      if(!config)return [];
+      const record=options.refunds!.forPurchase(p.key,config.owner,config.agent);
+      return record?[record]:[];
+    }):[];
+    const refunded=refundRecords.some(refund=>refund.state==="REFUND_CONFIRMED");
+    const incomplete=refunded&&row.status==="delivery_pending";
+    return {originalExecutionStatus:row.status,refundsEnabled:!!options.refunds&&!!options.refundOrigin,refunds:refundRecords,id:row.id,objective:row.objective,status:incomplete?"incomplete":row.status,result:incomplete?"Delivery failed. The merchant refunded the payment to the owner wallet.":row.result,budgetBase:row.budget,model:row.model,
       confirmedBase,uncertainBase,remainingBase:Math.max(0,row.budget-committed),purchases,modelMicroUsd:cost,active:active.has(id)};
   }
   app.get("/v1/agent/config",(_req,res)=>{
@@ -156,9 +165,25 @@ export function workspace(options: { state:State; catalog?:Catalog; publicQie?:b
   app.get("/v1/agent/runs/:id",owns,(req,res)=>res.json(view(req.params.id)));
   app.get("/v1/agent/runs/:id/result",owns,(req,res)=>{
     const id=req.params.id;
-    res.json({...view(id),evidence:state.events(id).filter(e=>e.type==="resource_delivered" || e.type==="payment_confirmed")});
+    res.json({...view(id),evidence:state.events(id).filter(e=>["resource_delivered","payment_confirmed","delivery_pending","recovery_initiated","purchase_refused"].includes(e.type))});
   });
   // Cursor polling gives reconnectable, bounded batches without long-lived private sockets.
+  app.post("/v1/agent/runs/:id/refunds",owns,async(req,res)=>{
+    if(!options.refunds||!options.refundOrigin)return void reject(res,503,"refunds_unavailable");
+    const input=z.object({purchaseKey:z.string().regex(/^[a-f0-9]{64}$/),reason:z.string().trim().min(1).max(300)}).strict().safeParse(req.body);
+    if(!input.success)return void reject(res,400,"invalid_refund_request");
+    const {config}=grantFor(res).runtime;
+    const p=state.purchases(req.params.id).find(row=>row.key===input.data.purchaseKey);
+    const service=config.services.find(row=>row.id===p?.service);
+    if(!p?.requestId||!p.hash||!service||service.origin!==options.refundOrigin||p.status!=="paid_pending"||
+      config.chainId!==options.refunds.network.chainId||config.contract.toLowerCase()!==options.refunds.network.contract.toLowerCase()||
+      config.token.toLowerCase()!==options.refunds.network.token.toLowerCase())return void reject(res,409,"purchase_not_refundable");
+    try{
+      const refund=await options.refunds.request({purchaseKey:p.key,txHash:p.hash,requestId:p.requestId,
+        owner:config.owner,agent:config.agent,merchant:service.merchant,amount:String(p.amount),reason:input.data.reason});
+      res.status(201).json(refund);
+    }catch(error){reject(res,409,errorCode(error));}
+  });
   app.get("/v1/agent/runs/:id/events",owns,(req,res)=>{
     const after=req.query.after===undefined?0:Number(req.query.after);
     if (!Number.isSafeInteger(after)||after<0||Array.isArray(req.query.after)) return void reject(res,400,"invalid_cursor");
@@ -182,6 +207,8 @@ export function workspace(options: { state:State; catalog?:Catalog; publicQie?:b
     const key=input.data.purchaseKey;
     if (key && !state.purchases(id).some(p=>p.key===key && ["held","uncertain","paid_pending"].includes(p.status)))
       return void reject(res,409,"purchase_not_recoverable");
+    const refund=key?options.refunds?.forPurchase(key,grant.runtime.config.owner,grant.runtime.config.agent):null;
+    if(refund&&!["REQUESTED","REJECTED"].includes(refund.state))return void reject(res,409,"refund_blocks_delivery");
     if (!key && (row.status==="completed" || !state.purchases(id).some(p=>p.status==="delivered")))
       return void reject(res,409,"no_delivered_resource");
     try {

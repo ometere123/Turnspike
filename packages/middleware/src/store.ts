@@ -61,6 +61,14 @@ export class Store {
         id INTEGER PRIMARY KEY AUTOINCREMENT, requestId TEXT NOT NULL, fromState TEXT, toState TEXT NOT NULL,
         detail TEXT, at INTEGER NOT NULL
       );
+      CREATE TABLE IF NOT EXISTS refunds (
+        id TEXT PRIMARY KEY, requestId TEXT NOT NULL UNIQUE, purchaseKey TEXT NOT NULL,
+        originalTx TEXT NOT NULL, originalLog INTEGER NOT NULL, state TEXT NOT NULL, refundTx TEXT UNIQUE, record TEXT NOT NULL,
+        UNIQUE(originalTx,originalLog));
+      CREATE TABLE IF NOT EXISTS refund_nonces(chainId INTEGER NOT NULL,merchant TEXT NOT NULL,nonce INTEGER NOT NULL,
+        refundId TEXT NOT NULL UNIQUE,PRIMARY KEY(chainId,merchant,nonce));
+      CREATE TABLE IF NOT EXISTS refund_events(seq INTEGER PRIMARY KEY,refundId TEXT NOT NULL,state TEXT NOT NULL,at TEXT NOT NULL,note TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS payment_orphans(txHash TEXT NOT NULL,logIndex INTEGER NOT NULL,record TEXT NOT NULL,PRIMARY KEY(txHash,logIndex));
       CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT NOT NULL);
     `);
     const cols = (this.db.prepare("PRAGMA table_info(payments)").all() as { name: string }[]).map((c) => c.name);
@@ -117,12 +125,12 @@ export class Store {
       if (!row) return null;
       const t = this.now();
       const free = row.state === "PAID_CONFIRMED" || (row.state === "DELIVERING" && (row.leaseUntil ?? 0) < t);
-      if (!free) return null;
+      if (!free || this.db.prepare("SELECT 1 FROM refunds WHERE requestId=? AND state NOT IN ('REQUESTED','REJECTED')").get(requestId)) return null;
       const token = randomBytes(16).toString("hex");
       this.db.prepare("UPDATE payments SET state='DELIVERING', leaseUntil=?, leaseToken=?, updatedAt=? WHERE requestId=?").run(t + leaseSeconds, token, t, requestId);
       this.log(requestId, row.state, "DELIVERING", row.state === "DELIVERING" ? "lease_expired_retry" : "claimed");
       return token;
-    })();
+    }).immediate();
   }
 
   /** Extends a lease the caller still holds. Returns false if the lease was lost (taken over after lapsing). */

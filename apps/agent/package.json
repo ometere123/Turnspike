@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "start": "node -r ts-node/register/transpile-only src/cli.ts",
+    "refunds": "node -r ts-node/register/transpile-only src/refunds-cli.ts",
     "catalog": "node -r ts-node/register/transpile-only src/catalog-cli.ts",
     "workspace": "node -r ts-node/register/transpile-only src/workspace-main.ts",
     "test": "node ../../node_modules/vitest/vitest.mjs run --config vitest.config.ts",

@@ -12,7 +12,8 @@ type Setup={label:string;mode:"project"|"operator";chainId:number;owner:string;a
   maxGasWei:string;reserveGasWei:string;model:string;enabled:boolean;fixture:boolean;publicQie?:boolean;services:Service[]};
 type Policy={balanceBase:string;perCallCapBase:string;remainingUtcDayBase:string;agentGasWei:string;paused:boolean;agentAuthorized:boolean};
 type Purchase={key:string;service:string;amount:number;status:string;requestId:string|null;hash:string|null};
-type Run={id:string;objective:string;status:string;result:string|null;budgetBase:number;model:string;confirmedBase:number;
+type Refund={id:string;purchaseKey:string;state:string;amount:string;owner:string;refundTx:string|null;refundBlock:number|null;history:{state:string;at:string;note:string}[]};
+type Run={refundsEnabled?:boolean;refunds?:Refund[];id:string;objective:string;status:string;result:string|null;budgetBase:number;model:string;confirmedBase:number;
   uncertainBase:number;remainingBase:number;purchases:Purchase[];modelMicroUsd:number;active:boolean};
 type Activity={seq:number;at:string;type:string;data:Record<string,unknown>};
 type Submission={objective:string;budgetBase:number;requestId:string};
@@ -170,7 +171,7 @@ function Connected({grant,disconnect}:{grant:string;disconnect:()=>void}) {
   }
   async function action(path:string,body:unknown) {
     setBusy(true);setError("");setNotice("");
-    try {await request(grant,"/runs/"+selected+path,body);setNotice(path==="/cancel"?"Cancellation requested. Submitted payments can still settle.":"Recovery requested.");}
+    try {await request(grant,"/runs/"+selected+path,body);setNotice(path==="/cancel"?"Cancellation requested. Submitted payments can still settle.":path==="/refunds"?"Refund requested. Merchant approval is required.":"Recovery requested.");}
     catch(e){setError((e as Error).message);}
     finally{setBusy(false);}
   }
@@ -248,13 +249,27 @@ function Connected({grant,disconnect}:{grant:string;disconnect:()=>void}) {
           <Button variant="secondary" onClick={()=>void exportRun(true)}>Copy result</Button>
           <Button variant="secondary" onClick={()=>void exportRun(false)}>Export JSON</Button>
         </div>
-        {run.purchases.length>0&&<ul aria-label="Purchases" className="space-y-3 text-sm">{run.purchases.map(p=><li key={p.key} className="break-words border-t pt-2">
+        {run.purchases.length>0&&<ul aria-label="Purchases" className="space-y-3 text-sm">{run.purchases.map(p=>{
+          const refund=run.refunds?.find(r=>r.purchaseKey===p.key);
+          return <li key={p.key} className="break-words border-t pt-2">
           <strong>{p.service}</strong> · {units(p.amount)} QUSDC · {words(p.status)}
-          <div>Settlement: {["delivered","paid_pending"].includes(p.status)?"confirmed":p.status==="refused"?"refused":"unverified"} · Delivery: {p.status==="delivered"?"delivered":p.status==="paid_pending"?"pending":"unverified"}</div>
+          <div>Settlement: {["delivered","paid_pending"].includes(p.status)?"confirmed":p.status==="refused"?"refused":"unverified"} · Delivery: {refund?.state==="REFUND_CONFIRMED"?"undelivered":p.status==="delivered"?"delivered":p.status==="paid_pending"?"pending":"unverified"}</div>
           {p.hash&&<div className="break-all font-mono">{p.hash}</div>}
           {p.hash&&setup.chainId===1990&&["delivered","paid_pending"].includes(p.status)&&<a className="underline" href={"https://mainnet.qie.digital/tx/"+p.hash} target="_blank" rel="noreferrer">Inspect on QIE explorer</a>}
-          {!run.active&&["held","uncertain","paid_pending"].includes(p.status)&&<Button variant="secondary" disabled={busy||!setup.enabled} onClick={()=>void action("/resume",{purchaseKey:p.key})}>Recover purchase</Button>}
-        </li>)}</ul>}
+          {refund&&<div className="mt-2 rounded border p-3">
+            <strong>Refund {refund.state==="REFUND_CONFIRMED"?"confirmed":words(refund.state.toLowerCase())}</strong>
+            <p>{units(refund.amount)} QUSDC · Original owner <span className="break-all">{refund.owner}</span></p>
+            {refund.refundTx&&<p className="break-all font-mono">{refund.refundTx}</p>}
+            {refund.state==="REFUND_CONFIRMED"&&<p>Repaid to the owner wallet. The vault allowance was not restored. The original resource remains undelivered.</p>}
+            <details><summary>Refund history</summary><ul>{refund.history.map((item,i)=><li key={i}>{item.note}</li>)}</ul></details>
+          </div>}
+          {!run.active&&run.refundsEnabled&&!refund&&p.status==="paid_pending"&&<form className="my-3 flex flex-wrap items-end gap-2"
+            onSubmit={e=>{e.preventDefault();const reason=new FormData(e.currentTarget).get("reason");void action("/refunds",{purchaseKey:p.key,reason});}}>
+            <label className="text-sm">Refund reason<input className={input+" mt-1 block"} name="reason" maxLength={300} required/></label>
+            <Button type="submit" variant="secondary" disabled={busy}>Request refund</Button>
+          </form>}
+          {!run.active&&(!refund||["REQUESTED","REJECTED"].includes(refund.state))&&["held","uncertain","paid_pending"].includes(p.status)&&<Button variant="secondary" disabled={busy||!setup.enabled} onClick={()=>void action("/resume",{purchaseKey:p.key})}>Recover purchase</Button>}
+        </li>;})}</ul>}
         {run.result&&<div><h3 className="font-semibold">{run.status==="completed"?"AI result":"Execution outcome"}</h3>
           <p className="mt-2 whitespace-pre-wrap break-words text-sm">{["completed","incomplete","partial","policy_refused"].includes(run.status)?run.result:explain(run.result)}</p></div>}
         {delivered.length>0&&<div><h3 className="font-semibold">Delivered resource data</h3>

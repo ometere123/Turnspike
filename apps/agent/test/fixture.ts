@@ -80,6 +80,6 @@ export async function fixture(options:{minimumHead?:number}={}) {
         {id:"turnspike.block.v1",description:"Latest block and transaction count",origin,merchant,priceBase:1000,kind:"block"},
       ],
     };
-    return { config,target,agent:localAgent,provider,vault,gw,directory,stop };
+    return { config,target,agent:localAgent,provider,vault,token,gw,directory,stop };
   } catch (e) { await stop(); throw e; }
 }

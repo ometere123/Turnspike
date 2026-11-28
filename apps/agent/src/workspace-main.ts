@@ -1,6 +1,8 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseEnv } from "node:util";
+import { Refunds } from "../../../packages/middleware/src/refunds";
+import { Store } from "../../../packages/middleware/src/store";
 import { Wallet } from "ethers";
 import { z } from "zod";
 import { FileJournal } from "../../../packages/client/src";
@@ -45,12 +47,18 @@ async function main() {
     return {id:row.id,label:row.label,mode:row.mode,dailyRuns:row.dailyRuns,hash:row.hash,
       runtime:paymentRuntime(config,wallet.privateKey,state,journal,catalog),fingerprint:sha(JSON.stringify(config))};
   }));
-  const {app,cancel}=workspace({state,grants,origin,catalog,publicQie:setting("AGENT_QIE_PUBLIC_READS")==="true",model:modelId(setting("OPENAI_MODEL")||DEFAULT_MODEL),
+  const refundFile=setting("AGENT_REFUND_CONFIG");
+  const refundConfig=refundFile?JSON.parse(readFileSync(refundFile,"utf8")):undefined;
+  if(refundConfig && (typeof refundConfig.origin!=="string" || new URL(refundConfig.origin).origin!==refundConfig.origin)) throw new Error("invalid_refund_origin");
+  if(refundConfig && !existsSync(refundConfig.dbPath)) throw new Error("authoritative_gateway_database_required");
+  const refundStore=refundConfig?new Store(refundConfig.dbPath):undefined;
+  const refunds=refundStore?new Refunds(refundStore,refundConfig):undefined;
+  const {app,cancel}=workspace({state,refunds,refundOrigin:refundConfig?.origin,grants,origin,catalog,publicQie:setting("AGENT_QIE_PUBLIC_READS")==="true",model:modelId(setting("OPENAI_MODEL")||DEFAULT_MODEL),
     call:openAI(env.OPENAI_API_KEY.trim()),live:true,enabled:()=>setting("AGENT_WORKSPACE_ENABLED")==="true" &&
       !existsSync(join(directory,"disable-execution"))});
   const server=app.listen(port,"127.0.0.1",()=>console.log("Turnspike workspace listening on loopback"));
   server.on("error",()=>{console.error("workspace_listener_failed");process.exitCode=1;for(const g of grants)g.runtime.close();state.db.close();});
-  const stop=()=>{ cancel();server.close(); };
+  const stop=()=>{ cancel();server.close(()=>{refunds?.close();refundStore?.close();}); };
   process.once("SIGTERM",stop);
   process.once("SIGINT",stop);
 }

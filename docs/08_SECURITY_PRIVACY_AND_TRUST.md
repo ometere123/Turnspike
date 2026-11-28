@@ -39,3 +39,5 @@ Separate keys: deployer, demo owner, demo agent, merchant. Fund each with the mi
 ### Native identity and public chain reads
 
 Native wallet connection grants no authentication or payment permission. Merchant identity resolution attaches a timestamped observation to the registered address. It cannot change the address, approve publication or update an allowlist. Optional QIE Wallet MCP calls send a public name or address to a pinned read-only endpoint. The runtime keeps its independent settlement checks and Turnspike MCP retains human payment confirmation. See [Phase 06](HACKATHON_PHASE_06.md).
+
+Merchant refund approval requires a wallet signature over the original payment and exact outbound transfer. Shared SQLite delivery fencing applies only to the authoritative merchant database. Refunds repay the owner wallet and do not reverse settlement or guarantee a chargeback. See [Phase 07](HACKATHON_PHASE_07.md).

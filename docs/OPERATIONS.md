@@ -54,3 +54,7 @@ JSON lines on stdout: `payment_state` transitions, `challenge_issued`, `delivery
 - One SQLite file per deployment; horizontal scaling needs a shared database adapter (not built).
 - Finality on QIE is probabilistic; 2 confirmations is a configured trade-off, not a proven bound.
 - The contract's replay key is `(merchant, requestId)`; see the middleware README.
+
+### Merchant refund operations
+
+Use the protected refund CLI to review failed delivery, verify the merchant-signed transfer and scan bounded orphan windows. An unseen transaction remains unresolved. Keep every delivery worker on refund-aware middleware while the authoritative store contains fenced records. See [Phase 07](HACKATHON_PHASE_07.md).
