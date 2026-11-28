@@ -54,7 +54,8 @@ async function main() {
     })}]};
   };
   const {app,cancel}=workspace({state,refunds,refundOrigin:local.config.services[0].origin,catalog:new Catalog(state.db,process.env.WORKSPACE_TEST_ORIGIN!),origin:process.env.WORKSPACE_TEST_ORIGIN!, model:DEFAULT_MODEL,call:fixtureModel,live:false,
-    enabled:()=>true,grants:["alpha","bravo"].map(id=>({id,hash:sha("local-fixture-grant-"+id+"-0000000000000000"),
+    enabled:()=>true,grants:["alpha","bravo","expired","revoked"].map(id=>({id,
+      ...(id==="expired"?{expiresAt:Date.now()-1000}:id==="revoked"?{revoked:()=>true}:{}),hash:sha("local-fixture-grant-"+id+"-0000000000000000"),
       label:"Local funded fixture",mode:"project",dailyRuns:15,runtime,fingerprint:sha(JSON.stringify(runtime.config))}))});
   // Test harness only. The production workspace exposes no merchant signing endpoint.
   app.post("/fixture/refund/:id",express.json(),async(req,res)=>{

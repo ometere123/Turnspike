@@ -70,3 +70,7 @@ The integrated product differentiation remains defensible as a **qualified PASS 
 ## Owner decision
 - [ ] PASS   - [ ] FAIL        Decided by: ____________   Date: ____________
 Reasoning in the owner's words:
+
+## Phase 09 evidence update
+
+The distinctive product scope is the composition of an on-chain allowance, request-bound HTTP 402 APIs, durable recovery, a verified merchant catalog and an actual model-driven buyer. Phase 05C records genuine model selection and automatic analysis after one local paid purchase. Phase 07 records merchant-authorized wallet repayment and duplicate-safe local recovery. Phase 08 confirms that the custom turnspike/1 payment path does not implement standard x402. Phase 06 documents native wallet fixtures, optional merchant QIE ID and a live official read-only MCP balance check. These evidence scopes support the integrated comparison above without implying that another product lacks any individual capability. Historical adoption figures remain in the dated evidence entries.

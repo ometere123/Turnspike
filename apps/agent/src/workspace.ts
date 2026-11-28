@@ -10,15 +10,16 @@ import type { Refunds } from "../../../packages/middleware/src/refunds";
 import type { State } from "./state";
 
 export type Grant = {
-  id: string; hash: string; label: string; mode: "project" | "operator"; dailyRuns: number;
+  id: string; expiresAt?:number; revoked?:()=>boolean; hash: string; label: string; mode: "project" | "operator"; dailyRuns: number;
   runtime: ReturnType<typeof paymentRuntime>; fingerprint: string;
 };
 export const sha = (value: string) => createHash("sha256").update(value).digest("hex");
 const startSchema = z.object({objective:z.string().trim().min(1).max(1800),budgetBase:z.number().int().min(0),requestId:z.string().uuid()}).strict();
 const resumeSchema = z.object({purchaseKey:z.string().regex(/^[a-f0-9]{64}$/).optional()}).strict();
 
-export function workspace(options: { state:State; refunds?:Refunds; refundOrigin?:string; catalog?:Catalog; publicQie?:boolean; grants:Grant[]; origin:string; model:ModelId; call:Model; live:boolean; enabled:()=>boolean }) {
+export function workspace(options: { state:State; refunds?:Refunds; refundOrigin?:string; catalog?:Catalog; publicQie?:boolean; registrationsEnabled?:()=>boolean; grants:Grant[]; origin:string; model:ModelId; call:Model; live:boolean; enabled:()=>boolean }) {
   const {state}=options;
+  const valid=(g:Grant)=>(g.expiresAt===undefined||g.expiresAt>Date.now())&&!g.revoked?.();
   state.db.exec(`
     CREATE TABLE IF NOT EXISTS workspace_runs (run TEXT PRIMARY KEY, grantId TEXT NOT NULL, requestId TEXT NOT NULL, created TEXT NOT NULL, UNIQUE(grantId,requestId));
     CREATE TABLE IF NOT EXISTS workspace_resumes (grantId TEXT NOT NULL, created TEXT NOT NULL);
@@ -51,6 +52,7 @@ export function workspace(options: { state:State; refunds?:Refunds; refundOrigin
     app.use("/v1/catalog/registrations",(req,res,next)=>{
       const now=Date.now();
       if(now>window.until) window={until:now+60_000,count:0};
+      if(options.registrationsEnabled?.()===false)return void reject(res,503,"registration_disabled");
       if(++window.count>30) return void reject(res,429,"registration_rate_limit");
       next();
     },express.json({limit:"8kb"}));
@@ -70,7 +72,7 @@ export function workspace(options: { state:State; refunds?:Refunds; refundOrigin
     if (!/^Bearer [A-Za-z0-9_-]{32,160}$/.test(auth)) return void reject(res,401,"access_grant_required");
     const hash=Buffer.from(sha(auth.slice(7)),"hex");
     const grant=options.grants.find(g=>timingSafeEqual(hash,Buffer.from(g.hash,"hex")));
-    if (!grant) return void reject(res,401,"access_grant_required");
+    if (!grant||!valid(grant)) return void reject(res,401,"access_grant_required");
     const now=Date.now();
     const previous=rates.get(grant.id);
     const rate=previous && previous.until>now ? previous : {until:now+60_000,count:0};
@@ -84,7 +86,7 @@ export function workspace(options: { state:State; refunds?:Refunds; refundOrigin
   const linked=(id:string,grant:Grant)=>!!state.db.prepare("SELECT run FROM workspace_runs JOIN runs ON runs.id=run WHERE run=? AND grantId=? AND runs.config=?")
     .get(id,grant.id,grant.fingerprint);
   const enabled=()=>!state.financialHold()&&options.enabled();
-  const watch=(controller:AbortController)=>setInterval(()=>{if(!enabled())controller.abort();},250).unref();
+  const watch=(controller:AbortController,grant:Grant)=>setInterval(()=>{if(!enabled()||!valid(grant))controller.abort();},250).unref();
   const quota=(grant:Grant)=>{
     const day=new Date().toISOString().slice(0,10);
     const {n}=state.db.prepare(`SELECT (SELECT count(*) FROM workspace_runs WHERE grantId=? AND created>=?) +
@@ -155,7 +157,7 @@ export function workspace(options: { state:State; refunds?:Refunds; refundOrigin
     }
     const run=id;
     active.set(run,controller);
-    const timer=watch(controller);
+    const timer=watch(controller,grant);
     void task.catch(e=>state.finish(run,"failed",errorCode(e))).finally(()=>{clearInterval(timer);active.delete(run);});
     res.status(202).json({id:run});
   });
@@ -219,7 +221,7 @@ export function workspace(options: { state:State; refunds?:Refunds; refundOrigin
     } catch (e) { return void reject(res,429,errorCode(e)); }
     const controller=new AbortController();
     active.set(id,controller);
-    const timer=watch(controller);
+    const timer=watch(controller,grant);
     const signal=AbortSignal.any([controller.signal,AbortSignal.timeout(state.policy.duration)]);
     void (async()=>{
       if (key) {

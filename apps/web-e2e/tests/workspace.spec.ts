@@ -107,3 +107,11 @@ test("workspace recovers a settled purchase after the gateway data outage",async
   const events=await (await request.get(path("/runs/"+id+"/events"),{headers:headers()})).json();
   expect(events.events.filter((e:{type:string})=>e.type==="payment_submitted")).toHaveLength(1);
 });
+
+test("rejects expired and revoked grants and foreign origins",async({request})=>{
+  const base=process.env.E2E_WORKSPACE!+"/v1/agent/config";
+  for(const grant of ["expired","revoked"]){
+    expect((await request.get(base,{headers:{Authorization:"Bearer local-fixture-grant-"+grant+"-0000000000000000"}})).status()).toBe(401);
+  }
+  expect((await request.get(base,{headers:{Authorization:"Bearer local-fixture-grant-alpha-0000000000000000",Origin:"https://foreign.example"}})).status()).toBe(403);
+});

@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { Contract, FetchRequest, Interface, JsonRpcProvider, getAddress, verifyMessage } from "ethers";
+import { Contract, FetchRequest, Interface, JsonRpcProvider, type TransactionReceipt, getAddress, verifyMessage } from "ethers";
 import type { Store } from "./store";
 
 const vaultAbi=new Interface([
@@ -12,7 +12,7 @@ const tokenAbi=new Interface([
 ]);
 const hashPattern=/^0x[a-f0-9]{64}$/i;
 const eq=(a:string,b:string)=>a.toLowerCase()===b.toLowerCase();
-export type RefundNetwork={rpc:string;chainId:number;contract:string;token:string;merchant:string;confirmations:number;allowRequests?:boolean;allowApproval?:boolean};
+export type RefundNetwork={rpc:string;witnessRpc?:string;chainId:number;contract:string;token:string;merchant:string;confirmations:number;allowRequests?:boolean;allowApproval?:boolean};
 type Paid={chainId:number;contract:string;token:string;merchant:string;owner:string;agent:string;amount:string;requestId:string;txHash:string;logIndex:number;blockNumber:number;blockHash:string};
 type Intent={version:1;id:string;chainId:number;contract:string;merchant:string;nonce:number;anchor:number;expires:number;to:string;data:string;originalTx:string;originalLog:number};
 export type RefundRecord=Paid & {id:string;purchaseKey:string;reason:string;state:string;delivery:string;created:string;updated:string;
@@ -20,25 +20,48 @@ export type RefundRecord=Paid & {id:string;purchaseKey:string;reason:string;stat
 
 export class Refunds {
   private provider:JsonRpcProvider;
+  private witness?:JsonRpcProvider;
   constructor(private store:Store,readonly network:RefundNetwork){
-    const rpc=new FetchRequest(network.rpc);
-    rpc.timeout=6000;rpc.retryFunc=async()=>false;
+    const make=(url:string)=>{
+      const rpc=new FetchRequest(url);
+      rpc.timeout=6000;rpc.retryFunc=async()=>false;
+      return new JsonRpcProvider(rpc,network.chainId,{cacheTimeout:-1,batchMaxCount:1});
+    };
     if(!Number.isSafeInteger(network.chainId)||network.chainId<1||!Number.isSafeInteger(network.confirmations)||network.confirmations<1||network.confirmations>100)
       throw new Error("invalid_refund_configuration");
     [network.contract,network.token,network.merchant].forEach(getAddress);
-    this.provider=new JsonRpcProvider(rpc,network.chainId,{cacheTimeout:-1,batchMaxCount:1});
+    if(network.witnessRpc&&new URL(network.rpc).hostname===new URL(network.witnessRpc).hostname) throw new Error("refund_rpc_hosts_must_differ");
+    if(network.chainId===1990){
+      const official=new Set(["https://rpc1mainnet.qie.digital","https://rpc2mainnet.qie.digital"]);
+      if(network.confirmations<12||!network.witnessRpc||![network.rpc,network.witnessRpc].every(url=>official.has(url.replace(/\/$/,""))))
+        throw new Error("mainnet_refund_dual_rpc_required");
+    }
+    this.provider=make(network.rpc);
+    if(network.witnessRpc)this.witness=make(network.witnessRpc);
   }
-  close(){this.provider.destroy();}
+  close(){this.provider.destroy();this.witness?.destroy();}
   private async chain(){
-    if(BigInt(await this.provider.send("eth_chainId",[]))!==BigInt(this.network.chainId) ||
-      !eq(await new Contract(this.network.contract,vaultAbi,this.provider).token(),this.network.token)) throw new Error("wrong_refund_network");
+    await Promise.all((this.witness?[this.provider,this.witness]:[this.provider]).map(async provider=>{
+      if(BigInt(await provider.send("eth_chainId",[]))!==BigInt(this.network.chainId) ||
+        !eq(await new Contract(this.network.contract,vaultAbi,provider).token(),this.network.token)) throw new Error("wrong_refund_network");
+    }));
   }
   private async canonical(hash:string){
     if(!hashPattern.test(hash)) throw new Error("invalid_transaction_hash");
-    const receipt=await this.provider.getTransactionReceipt(hash);
-    if(!receipt)return null;
-    const [head,block]=await Promise.all([this.provider.getBlockNumber(),this.provider.getBlock(receipt.blockNumber)]);
-    return block?.hash===receipt.blockHash && head-receipt.blockNumber+1>=this.network.confirmations?receipt:null;
+    const observed=async(provider:JsonRpcProvider)=>{
+      const receipt=await provider.getTransactionReceipt(hash);
+      if(!receipt)return null;
+      const [head,block]=await Promise.all([provider.getBlockNumber(),provider.getBlock(receipt.blockNumber)]);
+      return block?.hash===receipt.blockHash && head-receipt.blockNumber+1>=this.network.confirmations?receipt:null;
+    };
+    if(!this.witness)return observed(this.provider);
+    const [primary,secondary]=await Promise.all([observed(this.provider),observed(this.witness)]);
+    if(!primary&&!secondary)return null;
+    const evidence=(receipt:TransactionReceipt|null)=>receipt&&JSON.stringify({
+      hash:receipt.hash,block:receipt.blockNumber,blockHash:receipt.blockHash,status:receipt.status,from:receipt.from,to:receipt.to,
+      logs:receipt.logs.map(log=>[log.index,log.address,log.topics,log.data])});
+    if(!primary||!secondary||evidence(primary)!==evidence(secondary))throw new Error("refund_rpc_disagreement");
+    return primary;
   }
   async original(txHash:string,requestId:string):Promise<Paid>{
     await this.chain();
@@ -126,7 +149,10 @@ export class Refunds {
     const balance=await new Contract(row.token,tokenAbi,this.provider).balanceOf(row.merchant);
     if(balance<BigInt(row.amount)) throw new Error("merchant_insufficient_token");
     const [nonce,anchor]=await Promise.all([this.provider.getTransactionCount(row.merchant,"pending"),this.provider.getBlockNumber()]);
-    return {version:1,id,chainId:row.chainId,contract:row.contract,merchant:row.merchant,nonce,anchor,expires:Date.now()+15*60000,
+    if(this.witness && await this.witness.getTransactionCount(row.merchant,"pending")!==nonce)
+      throw new Error("refund_rpc_disagreement");
+    const approvalAnchor=this.witness?Math.max(anchor,await this.witness.getBlockNumber()):anchor;
+    return {version:1,id,chainId:row.chainId,contract:row.contract,merchant:row.merchant,nonce,anchor:approvalAnchor,expires:Date.now()+15*60000,
       to:row.token,data:tokenAbi.encodeFunctionData("transfer",[row.owner,row.amount]),originalTx:row.txHash,originalLog:row.logIndex} satisfies Intent;
   }
   message(intent:Intent){
@@ -166,10 +192,13 @@ export class Refunds {
     hash=hash.toLowerCase();
     if(row.state==="REFUND_CONFIRMED"){
       const original=await this.original(row.txHash,row.requestId).catch(error=>{
-        if(error instanceof Error&&["payment_unverified","payment_event_unverified"].includes(error.message)) return null;
+        if(error instanceof Error&&["payment_unverified","payment_event_unverified","refund_rpc_disagreement"].includes(error.message)) return null;
         throw error;
       });
-      const current=original?await this.canonical(hash):null;
+      const current=original?await this.canonical(hash).catch(error=>{
+        if(error instanceof Error && error.message==="refund_rpc_disagreement")return null;
+        throw error;
+      }):null;
       if(current?.status===1 && current.blockHash===row.refundBlockHash) return this.view(row);
       return this.store.db.transaction(()=>{
         const latest=this.get(id);

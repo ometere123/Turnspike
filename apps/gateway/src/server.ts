@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import express from "express";
 import { z } from "zod";
 import { turnspike, Store } from "../../../packages/middleware/src";
@@ -16,6 +17,8 @@ const envSchema = z.object({
   DB_PATH: z.string().min(1), PRICE_A_BASE_UNITS: z.string().regex(/^\d+$/).default("1000"), PRICE_ADDRESS_BASE_UNITS: z.string().regex(/^\d+$/).default("1000"),
   PRICE_ACTIVITY_BASE_UNITS: z.string().regex(/^\d+$/).default("2000"),
   OWN_ADDRESSES: z.string().optional(), ALLOWED_ORIGINS: z.string().optional(),
+  PAYMENT_CHALLENGES_ENABLED:z.enum(["true","false"]).default("true"),
+  PAYMENT_CHALLENGE_HOLD_FILE:z.preprocess(value=>value===""?undefined:value,z.string().min(1).optional()),
   RECONCILE: z.enum(["true", "false"]).default("true"),
 });
 export type GatewayEnv = Record<string, string | undefined>;
@@ -28,6 +31,10 @@ export function loadEnv(raw: GatewayEnv) {
 }
 
 
+function errorTag(error:unknown) {
+  const code=(error as {code?:unknown})?.code;
+  return typeof code==="string"&&/^[A-Z][A-Z0-9_]{1,40}$/.test(code)?code:"unclassified";
+}
 function dataError(res: express.Response, error: string) {
   res.setHeader("retry-after", "4");
   res.status(503).json({ error, retryAfter: 4 });
@@ -64,6 +71,7 @@ export function createGateway(raw: GatewayEnv) {
   const mw = turnspike({
     rpcUrls: urls, chainId, contract: env.ALLOWANCE_ADDRESS, token: env.QUSDC_ADDRESS, merchant: env.MERCHANT_ADDRESS,
     hmacSecrets: [env.HMAC_SECRET, ...(env.HMAC_SECRET_PREVIOUS ? [env.HMAC_SECRET_PREVIOUS] : [])], dbPath: env.DB_PATH, store,
+    challengesEnabled:()=>env.PAYMENT_CHALLENGES_ENABLED==="true"&&(!env.PAYMENT_CHALLENGE_HOLD_FILE||!existsSync(env.PAYMENT_CHALLENGE_HOLD_FILE)),
     confirmations: env.CONFIRMATIONS, challengeTtlSeconds: env.CHALLENGE_TTL_SECONDS,
     prices: {
       "/block-summary": { resourceId: "block-summary", priceBase: env.PRICE_A_BASE_UNITS },
@@ -82,7 +90,7 @@ export function createGateway(raw: GatewayEnv) {
 
   // Reconcile the chain first (recovers payments made during an outage), then purge only what can no longer be paid.
   const housekeeping = async () => {
-    try { await mw.reconcile(); } catch (e: any) { console.error(JSON.stringify({ evt: "reconcile_failed", message: String(e?.shortMessage ?? e?.message ?? e) })); }
+    try { await mw.reconcile(); } catch (e: any) { console.error(JSON.stringify({ evt: "reconcile_failed", code: errorTag(e) })); }
     try { mw.purge(); } catch { /* store closed */ }
   };
   if (env.RECONCILE !== "false") void housekeeping();
@@ -175,13 +183,14 @@ export function createGateway(raw: GatewayEnv) {
   app.get("/", (_q, res) => res.json({ service: "turnspike-gateway", endpoints: ["/healthz", "/v1/config", "/v1/stats", "/v1/block-summary (402)", "/v1/address/:address (402)", "/v1/qusdc-activity/:address?blocks=N (402)"] }));
 
   app.use((err: any, _q: express.Request, res: express.Response, _n: express.NextFunction) => {
-    console.error(JSON.stringify({ evt: "unhandled_error", message: String(err?.message ?? err) }));
+    console.error(JSON.stringify({ evt: "unhandled_error", code: errorTag(err) }));
     res.status(500).json({ error: "internal" }); // never echo internals to the caller
   });
   return { app, store, close: () => { clearInterval(purge); mw.close(); store.close(); } };
 }
 
 if (require.main === module) {
+  if(process.platform!=="win32")process.umask(0o077);
   const { app } = createGateway(process.env as GatewayEnv);
   const port = Number(process.env.PORT ?? 8080);
   app.listen(port, () => console.log(`turnspike gateway on :${port}`));

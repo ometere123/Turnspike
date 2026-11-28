@@ -62,3 +62,7 @@ Use the protected refund CLI to review failed delivery, verify the merchant-sign
 ### Financial restore hold
 
 Use the paired gateway, agent and SDK journal backup and restore workflow in [Phase 08](HACKATHON_PHASE_08.md). Restores default to a financial hold. Preserve known unresolved refunds and verify the loss window before reopening. Keep the refund fence active when new refunds are disabled.
+
+### Phase 09 release controls
+
+Use the gateway challenge hold to stop new quotes while keeping paid replay available. Use the workspace execution, purchase and registration switches independently. A revoked-grant-ID marker stops that grant without deleting its evidence. Require two agreeing QIE RPC hosts and at least 12 confirmations in mainnet refund configuration. Keep production refunds and Cloudflare payments disabled pending owner review. See the [deployment manifest](HACKATHON_PHASE_09.md).

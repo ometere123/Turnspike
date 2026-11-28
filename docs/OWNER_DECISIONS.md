@@ -96,3 +96,7 @@ Prepared 2026-11-19 from a fresh review. **Update, 2026-11-19:** the owner has p
 - Site: evidence page gains M10 and M11; two sentences about the gateway's keys and one Node version are corrected. No behaviour change.
 - **Recommendation:** merge and deploy.
 - **Done 2026-11-24** on the owner's "Yes, merge and deploy": merged as `c63317a`, deployed, 7 of 7 live checks.
+
+## D13 Phase 09 release gate
+
+Owner review pending. Recommendation A retains the existing verified, coverage-instrumented vault and 5 QUSDC cap. The release remains NO-GO for live autonomous or refund activation until authenticated infrastructure and signer review. Explicit approvals are required for the exact gateway and frontend release, the nominated owner and signer, production refund settings, any wallet funding and the maximum mainnet/model acceptance exposure. Standard x402 stays NO-GO. [Phase 09 manifest](HACKATHON_PHASE_09.md)

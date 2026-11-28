@@ -115,18 +115,24 @@ it("fences delivery, verifies a merchant refund after restart, and finds a lost 
       if(req.body.method==="eth_getTransactionReceipt"&&req.body.params[0]===sent.hash&&data.result) data.result.blockHash="0x"+"ee".repeat(32);
       res.json(data);
     });
-    const rpc=rpcProxy.listen(0,"127.0.0.1");
+    const rpc=rpcProxy.listen(0,"localhost");
     await once(rpc,"listening");
-    const conflicting=new Refunds(store,{...network,rpc:"http://127.0.0.1:"+(rpc.address() as {port:number}).port});
+    const conflicting=new Refunds(store,{...network,rpc:"http://localhost:"+(rpc.address() as {port:number}).port});
+    const dual=new Refunds(store,{...network,witnessRpc:"http://localhost:"+(rpc.address() as {port:number}).port});
     const strict=new Refunds(store,{...network,confirmations:2,allowRequests:false,allowApproval:false});
     try{
+      await expect(dual.reconcile(buyerRequest.id,sent.hash)).rejects.toThrow("refund_rpc_disagreement");
+      expect(dual.get(buyerRequest.id).state).toBe("SUBMISSION_PENDING");
       expect((await conflicting.reconcile(buyerRequest.id,sent.hash)).state).toBe("SUBMISSION_PENDING");
       await expect(strict.request(request)).rejects.toThrow("refund_requests_disabled");
       await expect(strict.intent(buyerRequest.id)).rejects.toThrow("refund_approval_disabled");
       expect((await strict.reconcile(buyerRequest.id,sent.hash)).state).toBe("SUBMISSION_PENDING");
       await local.provider.send("evm_mine",[]);
       expect((await strict.reconcile(buyerRequest.id,sent.hash)).state).toBe("REFUND_CONFIRMED");
-    }finally{conflicting.close();strict.close();rpc.close();rpc.closeAllConnections();}
+      expect((await dual.reconcile(buyerRequest.id,sent.hash)).state).toBe("CONFIRMATION_REVIEW");
+      expect(store.claimDelivery(request.requestId,30)).toBeNull();
+      expect((await strict.reconcile(buyerRequest.id,sent.hash)).state).toBe("REFUND_CONFIRMED");
+    }finally{dual.close();conflicting.close();strict.close();rpc.close();rpc.closeAllConnections();}
     const restored=new Store(join(local.directory,"gateway.sqlite"));
     const reopened=new Refunds(restored,network);
     try{
@@ -199,3 +205,36 @@ it("fences delivery, verifies a merchant refund after restart, and finds a lost 
     refunds.close();runtime.close();state.db.close();await local.stop();
   }
 },120000);
+
+it("pauses fresh challenges while leaving an already paid journal redeemable",async()=>{
+  const {writeFileSync}=await import("node:fs");
+  const {fixture}=await import("./fixture");
+  const local=await fixture();
+  const state=new State(":memory:");
+  let allowsPurchase=true;
+  const runtime=paymentRuntime(local.config,local.agent.privateKey,state,new FileJournal(join(local.directory,"hold-journal.json")),undefined,()=>allowsPurchase);
+  const originalFetch=globalThis.fetch;
+  let unavailable=true;
+  globalThis.fetch=async(input,init)=>{
+    if(unavailable&&String(input)===local.config.rpc&&typeof init?.body==="string"&&JSON.parse(init.body).method==="eth_getLogs")throw new Error("fixture_outage");
+    return originalFetch(input,init);
+  };
+  try{
+    const run=state.start("Existing buyer","fixture",2000,"fixture");
+    const call=runtime.executor(run,new AbortController().signal,()=>{});
+    await call("purchase_service",JSON.stringify({service:"turnspike.qusdc-activity.v1",address:local.target,blocks:100}));
+    const row=state.purchases(run)[0];
+    expect(row.status).toBe("paid_pending");
+    allowsPurchase=false;
+    await expect(call("purchase_service",JSON.stringify({service:"turnspike.address.v1",address:local.target,blocks:null})))
+      .rejects.toThrow("agent_purchases_disabled");
+    writeFileSync(join(local.directory,"disable-challenges"),"maintenance");
+    const response=await fetch(local.config.services[0].origin+"/v1/block-summary");
+    expect(response.status).toBe(503);
+    expect(await response.json()).toEqual({error:"payment_challenges_disabled"});
+    unavailable=false;
+    const resumed=await call("resume_purchase",JSON.stringify({key:row.key}));
+    expect(resumed).toMatchObject({settlement:{txHash:row.hash,settlement:"confirmed"}});
+    expect((await local.vault.account(local.config.owner)).balance).toBe(998000n);
+  }finally{globalThis.fetch=originalFetch;runtime.close();state.db.close();await local.stop();}
+},60000);

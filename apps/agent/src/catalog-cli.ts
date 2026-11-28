@@ -21,7 +21,11 @@ async function main(){
     if(response.status!==200 || !/^text\/plain(?:;|$)/i.test(response.headers.get("content-type")??"")) throw new Error("invalid_endpoint_proof");
     catalog.endpoint(id,(await response.text()).trim());
   }
-  else if(operation==="approved" || operation==="published" || operation==="rejected" || operation==="suspended") catalog.transition(id,operation,value??"");
+  else if(operation==="approved" || operation==="published" || operation==="rejected" || operation==="suspended") {
+    if(["approved","published"].includes(operation)&&process.env.AGENT_CATALOG_PUBLICATION_ENABLED==="false")
+      throw new Error("catalog_publication_disabled");
+    catalog.transition(id,operation,value??"");
+  }
   else throw new Error("invalid_operation");
  } finally {db.close();}
 }

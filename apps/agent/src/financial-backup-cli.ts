@@ -2,6 +2,7 @@ import {readFileSync} from "node:fs";
 import {backupFinancialState,restoreFinancialState} from "./financial-backup";
 import {errorCode} from "./payments";
 async function main(){
+  if(process.platform!=="win32")process.umask(0o077);
   const [command,source,target,confirm]=process.argv.slice(2);
   if(!source||!target)throw new Error("financial_backup_arguments_required");
   if(command==="backup"&&confirm==="WRITERS_STOPPED") await backupFinancialState(JSON.parse(readFileSync(source,"utf8")),target);

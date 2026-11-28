@@ -66,7 +66,7 @@ export async function fixture(options:{minimumHead?:number}={}) {
     const gw = createGateway({
       RPC_URL_1:rpc,CHAIN_ID:"31337",QUSDC_ADDRESS:String(token.target),ALLOWANCE_ADDRESS:String(vault.target),MERCHANT_ADDRESS:merchant,
       HMAC_SECRET:"fixture-local-hardhat-only-unsigned-dummy",DB_PATH:join(directory,"gateway.sqlite"),CONFIRMATIONS:"1",
-      DEMO_ENABLED:"false",RECONCILE:"false",
+      DEMO_ENABLED:"false",RECONCILE:"false",PAYMENT_CHALLENGE_HOLD_FILE:join(directory,"disable-challenges"),
     });
     const server = gw.app.listen(gwPort,"127.0.0.1");
     close = () => { server.close(); server.closeAllConnections(); gw.close(); };

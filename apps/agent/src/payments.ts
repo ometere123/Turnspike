@@ -10,7 +10,7 @@ const same = (a: string,b: string) => a.toLowerCase() === b.toLowerCase();
 const number = (value: bigint) => value.toString();
 export const errorCode = (error: unknown) => error instanceof Error && /^[a-z][a-z0-9_]{1,63}$/.test(error.message) ? error.message : "operation_failed";
 
-export function paymentRuntime(raw: unknown, key: string, state: State, journal: FileJournal, catalog?:Catalog) {
+export function paymentRuntime(raw: unknown, key: string, state: State, journal: FileJournal, catalog?:Catalog,mayPay:()=>boolean=()=>true) {
   const config = configFrom(raw);
   const available=(service:Service)=>catalog?.permits(service,config.chainId) ?? !service.id.startsWith("merchant.");
   const rpc = new URL(config.rpc);
@@ -23,6 +23,7 @@ export function paymentRuntime(raw: unknown, key: string, state: State, journal:
   let authorized: { quote: Quote; signal: AbortSignal } | undefined;
   class GuardedWallet extends Wallet {
     override async sendTransaction(tx: TransactionRequest) {
+      if(!mayPay())throw new Error("agent_purchases_disabled");
       const action = authorized;
       if (!action) throw new Error("payment_not_authorized");
       action.signal.throwIfAborted();
@@ -39,6 +40,7 @@ export function paymentRuntime(raw: unknown, key: string, state: State, journal:
       if (maximum > ceiling || await provider.getBalance(this.address) < maximum + reserve) throw new Error("gas_budget_exceeded");
       const signed = await this.signTransaction(populated);
       action.signal.throwIfAborted();
+      if(!mayPay())throw new Error("agent_purchases_disabled");
       return provider.broadcastTransaction(signed);
     }
   }
@@ -232,6 +234,7 @@ export function paymentRuntime(raw: unknown, key: string, state: State, journal:
       const key = purchaseKey(run,url);
       const prior = state.purchase(key);
       if (prior) return prior.status === "refused" ? {key,error:"purchase_refused"} : deliver(prior,svc,true);
+      if(!mayPay())throw new Error("agent_purchases_disabled");
       if (svc.priceBase > config.maxPriceBase) throw new Error("price_above_max");
       await chainCheck();
       signal.throwIfAborted();
