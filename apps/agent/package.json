@@ -1,0 +1,14 @@
+{
+  "name": "turnspike-agent",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "start": "node -r ts-node/register/transpile-only src/cli.ts",
+    "test": "node ../../node_modules/vitest/vitest.mjs run --config vitest.config.ts",
+    "verify:live": "node -r ts-node/register/transpile-only test/live.ts"
+  },
+  "dependencies": {
+    "ajv": "8.20.0",
+    "openai": "7.65.0"
+  }
+}
