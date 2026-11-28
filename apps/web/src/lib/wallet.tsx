@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { BrowserProvider, FetchRequest, JsonRpcProvider, type Eip1193Provider, type Signer } from "ethers";
+import { nativeQieWallet } from "./native-qie";
 import { config } from "./config";
 
 interface Injected extends Eip1193Provider {
@@ -73,17 +74,25 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   const chosen = useRef<Injected | null>(null);
   const eth = () => (typeof window === "undefined" ? undefined : (chosen.current ?? ((window as any).ethereum as Injected | undefined)));
 
-  const attached = useRef(new Set<Injected>());
+  const attached = useRef(new Map<Injected,()=>void>());
   const attach = useCallback((e: Injected) => {
     setHasProvider(true);
     if (attached.current.has(e)) return;
-    attached.current.add(e);
-    // Only the wallet in use may change what the page shows.
-    e.on?.("accountsChanged", (a: string[]) => { if (eth() !== e || storage.get()) return; setAddress(a[0] ?? null); });
-    e.on?.("chainChanged", (c: string) => { if (eth() === e) setChainId(Number(c)); });
+    const accounts=(a:string[])=>{if(eth()===e&&!storage.get())setAddress(a[0]??null);};
+    const chain=(c:string)=>{if(eth()===e)setChainId(Number(c));};
+    const disconnect=()=>{if(eth()===e){setAddress(null);setChainId(null);}};
+    e.on?.("accountsChanged",accounts);
+    e.on?.("chainChanged",chain);
+    e.on?.("disconnect",disconnect);
+    attached.current.set(e,()=>{
+      e.removeListener?.("accountsChanged",accounts);
+      e.removeListener?.("chainChanged",chain);
+      e.removeListener?.("disconnect",disconnect);
+    });
   }, []);
 
   useEffect(() => {
+    const listeners=attached.current;
     // Restore an already-authorised session without prompting, unless the user chose to disconnect.
     const restore = (p: Injected) => {
       if (storage.get()) return;
@@ -103,12 +112,25 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     };
     window.addEventListener("eip6963:announceProvider", announced);
     window.dispatchEvent(new Event("eip6963:requestProvider"));
+    const detectNative=()=>{
+      const provider=nativeQieWallet() as Injected|undefined;
+      if(!provider)return;
+      const choice={uuid:"native-qie",rdns:"me.qiewallet",name:"QIE Wallet",icon:"",provider};
+      setWallets(all=>[choice,...all.filter(x=>x.provider!==provider && x.rdns!==choice.rdns)]);
+      attach(provider);
+      const alternate=(window as Window & {ethereum?:Injected}).ethereum;
+      if(alternate && alternate!==provider) setWallets(all=>all.some(x=>x.provider===alternate)?all:
+        [...all,{uuid:"legacy-injected",rdns:"legacy-injected",name:"Other browser wallet",icon:"",provider:alternate}]);
+      if(remembered.get()===choice.rdns){chosen.current=provider;restore(provider);}
+      if(alternate && remembered.get()==="legacy-injected"){chosen.current=alternate;restore(alternate);}
+    };
+    detectNative();
     const e = eth();
-    if (e) { attach(e); if (!remembered.get() || chosen.current === e) restore(e); }
+    if (e) { attach(e); if ((!nativeQieWallet()&&!remembered.get()) || chosen.current === e) restore(e); }
     // Some wallets inject after the page has loaded.
-    const late = () => { const x = eth(); if (x) attach(x); };
+    const late = () => { detectNative();const x = eth(); if (x) attach(x); };
     window.addEventListener("ethereum#initialized", late);
-    return () => { window.removeEventListener("ethereum#initialized", late); window.removeEventListener("eip6963:announceProvider", announced); };
+    return () => { for(const cleanup of listeners.values())cleanup();listeners.clear();window.removeEventListener("ethereum#initialized", late); window.removeEventListener("eip6963:announceProvider", announced); };
   }, [attach]);
 
   const connect = useCallback(async (choice?: WalletChoice) => {
@@ -118,10 +140,12 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     try {
       attach(e);
       const a = (await e.request({ method: "eth_requestAccounts" })) as string[];
+      const network=Number(await e.request({method:"eth_chainId"}));
+      if(!Number.isSafeInteger(network)||network<=0||!/^0x[a-f0-9]{40}$/i.test(a[0]??"")) throw new Error("The wallet did not return a usable account and network.");
       storage.set(false);
       if (choice) { chosen.current = choice.provider; remembered.set(choice.rdns); }
       setAddress(a[0] ?? null);
-      setChainId(Number(await e.request({ method: "eth_chainId" })));
+      setChainId(network);
     } finally { setConnecting(false); }
   }, [attach]);
 
@@ -145,7 +169,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<WalletState>(() => ({
     wallets, address, chainId, hasProvider, connecting, wrongNetwork: chainId !== null && chainId !== config.chainId,
-    connect, disconnect: () => { storage.set(true); setAddress(null); }, switchNetwork, getSigner, readProvider,
+    connect, disconnect: () => { storage.set(true); setAddress(null); setChainId(null); }, switchNetwork, getSigner, readProvider,
   }), [wallets, address, chainId, hasProvider, connecting, connect, switchNetwork, getSigner]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

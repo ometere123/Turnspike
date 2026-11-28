@@ -47,3 +47,5 @@ Payment that lands after its deadline, or whose delivery never succeeds, is not 
 ## Merchant onboarding
 
 Open /services to inspect published services and /merchant to register a seller. The Phase 05 evidence separates the project-operated local seller payment from the bounded OpenAI browser run. See [Phase 05 verification](docs/HACKATHON_PHASE_05.md).
+
+The native QIE Wallet, merchant QIE ID association and official public read tools are documented with separate local and live evidence in [Phase 06](docs/HACKATHON_PHASE_06.md).

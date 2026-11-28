@@ -2,6 +2,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { getAddress, verifyMessage } from "ethers";
 import { z } from "zod";
 import type Database from "better-sqlite3";
+import { qieName,readQie } from "./qie-public";
 import type { Service } from "./registry";
 
 const field=z.string().regex(/^[a-zA-Z][a-zA-Z0-9_]{0,39}$/);
@@ -14,11 +15,13 @@ const definition=z.object({
   category:z.enum(["finance","network","data"]), limitations:z.string().trim().min(3).max(500),
   chainId:z.number().int().positive(), resourceId:z.string().regex(/^[A-Za-z0-9_./?&=-]{1,160}$/),
   output:properties.refine(x=>Object.keys(x).length>0&&Object.keys(x).length<=12),
+  qieId:qieName.optional(),
   documentation:z.string().url().max(300).optional(),
 }).strict();
 type Definition=z.infer<typeof definition>;
 type Status="pending ownership verification"|"pending review"|"approved"|"published"|"rejected"|"suspended";
-type Registration={id:string; definition:Definition; status:Status; nonce:string; expires:number; walletAt:string|null; walletSignature?:string; endpointAt:string|null};
+type Identity={name:string;address:string|null;chainId:1990;source:string;checkedAt:string;status:"matched"|"mismatch"|"unresolved"|"unavailable"};
+type Registration={identity?:Identity;id:string; definition:Definition; status:Status; nonce:string; expires:number; walletAt:string|null; walletSignature?:string; endpointAt:string|null};
 const verificationPath=(id:string)=>"/.well-known/turnspike/"+id;
 function publicUrl(value:string, pathRequired=false) {
   const url=new URL(value);
@@ -104,14 +107,31 @@ export class Catalog {
       row.status=status;
     },note);
   }
+  async verifyIdentity(id:string,lookup:typeof readQie=readQie){
+    const row=this.get(id);
+    const name=row.definition.qieId;
+    if(!name || !row.walletAt || row.definition.chainId!==1990) throw new Error("identity_requires_verified_mainnet_wallet");
+    const result=await lookup("qie_resolve_name",{name}).catch(()=>null);
+    const address=result?.status==="resolved"?result.address:null;
+    const status=address ? address.toLowerCase()===row.definition.merchant.toLowerCase()?"matched":"mismatch":
+      result?.status==="unresolved"?"unresolved":"unavailable";
+    return this.update(id,"identity_"+status,current=>{
+      current.identity={name,address,chainId:1990,source:"Official QIE Wallet MCP",checkedAt:new Date().toISOString(),status};
+    }).identity;
+  }
+  private identity(row:Registration) {
+    if(!row.identity) return row.definition.qieId?{name:row.definition.qieId,status:"awaiting_verification"}:undefined;
+    const stale=Date.now()-Date.parse(row.identity.checkedAt)>86400000;
+    return {...row.identity,status:stale && row.identity.status==="matched"?"stale":row.identity.status};
+  }
   review(id:string) {
     const row=this.get(id);
-    return {...row,walletChallenge:this.challenge(row),verificationUrl:new URL(verificationPath(id),row.definition.endpoint).href,
+    return {...row,identity:this.identity(row),walletChallenge:this.challenge(row),verificationUrl:new URL(verificationPath(id),row.definition.endpoint).href,
       history:this.db.prepare("SELECT action,at,note FROM catalog_history WHERE id=? ORDER BY seq").all(id)};
   }
   published() {
     return this.all().filter(r=>r.status==="published").map(r=>({
-      ...r.definition,id:"merchant."+r.definition.slug,walletVerified:!!r.walletAt,endpointVerified:!!r.endpointAt
+      ...r.definition,identity:this.identity(r),id:"merchant."+r.definition.slug,walletVerified:!!r.walletAt,endpointVerified:!!r.endpointAt
     }));
   }
   validateOutput(service:Service, raw:unknown) {

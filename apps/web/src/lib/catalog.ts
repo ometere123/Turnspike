@@ -1,6 +1,6 @@
 import { config } from "@/lib/config";
 export type CatalogService={id:string;name:string;description:string;merchantName:string;merchant:string;endpoint:string;method:"GET";
-  priceBase:number;category:string;limitations:string;chainId:number;output:object;input?:object;documentation?:string;walletVerified?:boolean;endpointVerified?:boolean};
+  identity?:{name:string;status:string;checkedAt?:string};priceBase:number;category:string;limitations:string;chainId:number;output:object;input?:object;documentation?:string;walletVerified?:boolean;endpointVerified?:boolean};
 const project={merchantName:"Turnspike · project-operated",merchant:config.merchant,method:"GET" as const,chainId:config.chainId};
 export const builtins:CatalogService[]=[
   {...project,id:"turnspike.qusdc-activity.v1",name:"QUSDC Activity Intelligence",description:"Summarize QUSDC transfers for a wallet at a fixed block snapshot.",

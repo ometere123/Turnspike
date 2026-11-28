@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { useWallet, type WalletChoice } from "@/lib/wallet";
+import { qieWalletInstall } from "@/lib/native-qie";
 import { short } from "@/lib/utils";
 
 export function WalletButton({ size = "sm" }: { size?: "sm" | "md" }) {
@@ -22,8 +23,9 @@ export function WalletButton({ size = "sm" }: { size?: "sm" | "md" }) {
     return (
       <>
         <Button size={size} className={size === "sm" ? "h-10 px-4" : undefined} loading={w.connecting} onClick={() => { if (w.wallets.length > 1) setPicking(true); else void connect(w.wallets[0]); }}>
-          <Wallet className="h-4 w-4" aria-hidden />{w.connecting ? "Connecting…" : "Connect wallet"}
+          <Wallet className="h-4 w-4" aria-hidden />{w.connecting ? "Connecting…" : w.wallets.length===1&&w.wallets[0].rdns==="me.qiewallet"?"Connect QIE Wallet":"Connect wallet"}
         </Button>
+        {!w.hasProvider&&<a href={qieWalletInstall} className="text-xs underline">Install QIE Wallet</a>}
         <Dialog open={picking} onOpenChange={setPicking}>
           <DialogContent title="Choose a wallet">
             <ul className="space-y-2">
@@ -32,7 +34,7 @@ export function WalletButton({ size = "sm" }: { size?: "sm" | "md" }) {
                   <Button variant="secondary" size="lg" className="w-full justify-start" onClick={() => void connect(c)}>
                     {/* eslint-disable-next-line @next/next/no-img-element -- a data URI supplied by the wallet */}
                     {c.icon?.startsWith("data:image/") ? <img src={c.icon} alt="" width={24} height={24} className="h-6 w-6 rounded" /> : <Wallet className="h-5 w-5" aria-hidden />}
-                    {c.name}
+                    {c.rdns==="me.qiewallet"?"Connect QIE Wallet":c.name}
                   </Button>
                 </li>
               ))}

@@ -16,7 +16,7 @@ export const sha = (value: string) => createHash("sha256").update(value).digest(
 const startSchema = z.object({objective:z.string().trim().min(1).max(1800),budgetBase:z.number().int().min(0),requestId:z.string().uuid()}).strict();
 const resumeSchema = z.object({purchaseKey:z.string().regex(/^[a-f0-9]{64}$/).optional()}).strict();
 
-export function workspace(options: { state:State; catalog?:Catalog; grants:Grant[]; origin:string; model:ModelId; call:Model; live:boolean; enabled:()=>boolean }) {
+export function workspace(options: { state:State; catalog?:Catalog; publicQie?:boolean; grants:Grant[]; origin:string; model:ModelId; call:Model; live:boolean; enabled:()=>boolean }) {
   const {state}=options;
   state.db.exec(`
     CREATE TABLE IF NOT EXISTS workspace_runs (run TEXT PRIMARY KEY, grantId TEXT NOT NULL, requestId TEXT NOT NULL, created TEXT NOT NULL, UNIQUE(grantId,requestId));
@@ -102,7 +102,7 @@ export function workspace(options: { state:State; catalog?:Catalog; grants:Grant
   app.get("/v1/agent/config",(_req,res)=>{
     const g=grantFor(res), c=g.runtime.config;
     res.json({label:g.label,mode:g.mode,chainId:c.chainId,owner:c.owner,agent:c.agent,budgetBase:c.budgetBase,maxPriceBase:c.maxPriceBase,
-      maxGasWei:c.maxGasWei,reserveGasWei:c.reserveGasWei,model:options.model,enabled:options.enabled(),fixture:!options.live,
+      maxGasWei:c.maxGasWei,reserveGasWei:c.reserveGasWei,model:options.model,enabled:options.enabled(),fixture:!options.live,publicQie:!!options.publicQie,
       services:c.services.filter(g.runtime.available).map(inspect)});
   });
   app.get("/v1/agent/policy",async (_req,res)=>{
@@ -132,7 +132,7 @@ export function workspace(options: { state:State; catalog?:Catalog; grants:Grant
     const controller=new AbortController();
     let id:string|undefined;
     const task=runAgent({state,objective,budget:budgetBase,configFingerprint:grant.fingerprint,call:options.call,
-      model:options.model,executor:grant.runtime.executor,live:options.live,signal:controller.signal,register(run){
+      model:options.model,publicQie:options.publicQie,executor:grant.runtime.executor,live:options.live,signal:controller.signal,register(run){
         quota(grant);
         state.db.prepare("INSERT INTO workspace_runs VALUES (?,?,?,?)").run(run,grant.id,requestId,new Date().toISOString());
         id=run;

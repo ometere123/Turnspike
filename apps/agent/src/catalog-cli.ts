@@ -3,7 +3,7 @@ import Database from "better-sqlite3";
 import { guardedFetch } from "./registry";
 import { Catalog } from "./catalog";
 const [file,domain,operation,id,value]=process.argv.slice(2);
-if(!file || !domain || !operation || !id) throw new Error("Usage: catalog <sqlite> <web-origin> <review|endpoint|approved|published|rejected|suspended> <registration-id> [review-note]");
+if(!file || !domain || !operation || !id) throw new Error("Usage: catalog <sqlite> <web-origin> <review|identity|endpoint|approved|published|rejected|suspended> <registration-id> [review-note]");
 if(!existsSync(file)) throw new Error("catalog_database_not_found");
 const db=new Database(file,{fileMustExist:true});
 db.pragma("busy_timeout = 5000");
@@ -11,6 +11,7 @@ async function main(){
  try {
   const catalog=new Catalog(db,new URL(domain).origin);
   if(operation==="review") console.log(JSON.stringify(catalog.review(id),null,2));
+  else if(operation==="identity") console.log(JSON.stringify(await catalog.verifyIdentity(id),null,2));
   else if(operation==="endpoint") {
     const row=catalog.review(id);
     if(!row.walletAt || row.status!=="pending ownership verification") throw new Error("wallet_verification_required");

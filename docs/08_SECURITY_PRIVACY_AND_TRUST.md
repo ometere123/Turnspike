@@ -35,3 +35,7 @@ No claim of "audited", "trustless", or "production-ready" is made.
 
 ## 5. Operational security
 Separate keys: deployer, demo owner, demo agent, merchant. Fund each with the minimum. Record addresses, never keys. Real funds require developer approval per [11](11_DEVELOPMENT_SETUP_AND_DEPLOYMENT.md).
+
+### Native identity and public chain reads
+
+Native wallet connection grants no authentication or payment permission. Merchant identity resolution attaches a timestamped observation to the registered address. It cannot change the address, approve publication or update an allowlist. Optional QIE Wallet MCP calls send a public name or address to a pinned read-only endpoint. The runtime keeps its independent settlement checks and Turnspike MCP retains human payment confirmation. See [Phase 06](HACKATHON_PHASE_06.md).

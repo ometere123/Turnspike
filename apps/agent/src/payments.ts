@@ -214,7 +214,7 @@ export function paymentRuntime(raw: unknown, key: string, state: State, journal:
         const info=inspect(svc);
         return {id:svc.id, priceBase:svc.priceBase, input:svc.kind==="activity"?"wallet address; blocks 100–50000 (default 1000)":info.input,
           output:svc.kind==="activity"?"QUSDC inflow, outflow, net and transfer counts at a fixed block snapshot":("output" in info?info.output:undefined),
-          source:info.source};
+          source:info.source,merchantQieId:catalog?.published().find(d=>d.id===svc.id&&d.identity?.status==="matched")?.identity?.name};
       }
       if (name !== "get_service_quote" && name !== "purchase_service") throw new Error("invalid_tool");
       const url = resource(svc,schema.purchase_service.parse(input));

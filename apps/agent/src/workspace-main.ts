@@ -45,7 +45,7 @@ async function main() {
     return {id:row.id,label:row.label,mode:row.mode,dailyRuns:row.dailyRuns,hash:row.hash,
       runtime:paymentRuntime(config,wallet.privateKey,state,journal,catalog),fingerprint:sha(JSON.stringify(config))};
   }));
-  const {app,cancel}=workspace({state,grants,origin,catalog,model:modelId(setting("OPENAI_MODEL")||DEFAULT_MODEL),
+  const {app,cancel}=workspace({state,grants,origin,catalog,publicQie:setting("AGENT_QIE_PUBLIC_READS")==="true",model:modelId(setting("OPENAI_MODEL")||DEFAULT_MODEL),
     call:openAI(env.OPENAI_API_KEY.trim()),live:true,enabled:()=>setting("AGENT_WORKSPACE_ENABLED")==="true" &&
       !existsSync(join(directory,"disable-execution"))});
   const server=app.listen(port,"127.0.0.1",()=>console.log("Turnspike workspace listening on loopback"));

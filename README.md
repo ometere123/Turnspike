@@ -67,3 +67,7 @@ Owner review: `OWNER_REVIEW_CHECKLIST.md`, `docs/OWNER_DECISIONS.md`. Review and
 ### Service discovery and merchant onboarding
 
 Use /services to inspect published service definitions and /merchant to register a fixed HTTPS GET resource. Publication requires a wallet signature, endpoint challenge and operator review. Owners authorize the receiving wallet separately, and each agent operator explicitly trusts the reviewed service tuple. See [Phase 05](docs/HACKATHON_PHASE_05.md) and the [seller starter](examples/seller-starter).
+
+### Native QIE tools
+
+The owner console and merchant verification support native QIE Wallet. The operator can verify an optional merchant .qie association separately and enable read-only public QIE Wallet MCP tools for authorized agent sessions. See [Phase 06](docs/HACKATHON_PHASE_06.md) for boundaries and verification.

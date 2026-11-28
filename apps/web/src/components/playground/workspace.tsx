@@ -9,7 +9,7 @@ const api=process.env.NEXT_PUBLIC_AGENT_WORKSPACE_URL?.replace(/\/$/,"");
 const grantKey="turnspike.workspace.grant";
 type Service={id:string; description:string; priceBase:number; provider:string; source?:string};
 type Setup={label:string;mode:"project"|"operator";chainId:number;owner:string;agent:string;budgetBase:number;maxPriceBase:number;
-  maxGasWei:string;reserveGasWei:string;model:string;enabled:boolean;fixture:boolean;services:Service[]};
+  maxGasWei:string;reserveGasWei:string;model:string;enabled:boolean;fixture:boolean;publicQie?:boolean;services:Service[]};
 type Policy={balanceBase:string;perCallCapBase:string;remainingUtcDayBase:string;agentGasWei:string;paused:boolean;agentAuthorized:boolean};
 type Purchase={key:string;service:string;amount:number;status:string;requestId:string|null;hash:string|null};
 type Run={id:string;objective:string;status:string;result:string|null;budgetBase:number;model:string;confirmedBase:number;
@@ -211,6 +211,7 @@ function Connected({grant,disconnect}:{grant:string;disconnect:()=>void}) {
       </form>
       <aside className={panel+" space-y-4 text-sm"}>
         <h2 className="h-card">Authority and services</h2>
+        {setup.publicQie&&<p>Optional QIE Wallet MCP reads show public mainnet data separately from purchase settlement.</p>}
         <p><strong>{setup.label}</strong> · {setup.chainId===31337?"Local chain · mock QUSDC":"Chain "+setup.chainId} · {setup.model}</p>
         <dl className="space-y-2">
           <div><dt>Configured owner</dt><dd className="break-all font-mono">{setup.owner}</dd></div>

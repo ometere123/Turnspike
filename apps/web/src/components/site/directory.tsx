@@ -29,7 +29,7 @@ export function Directory({id}:{id?:string}) {
     <p role="status" className="mt-3 text-sm">{status}</p>
     <ul className="mt-5 grid gap-4 md:grid-cols-3">{services.filter(s=>!filter||s.category===filter).map(s=><li key={s.id} className="min-w-0 rounded-lg border bg-card p-5">
       <h2 className="h-card"><Link className="underline" href={"/services/"+s.id}>{s.name}</Link></h2>
-      <p className="mt-2">{s.description}</p><p className="mt-3 text-sm">{s.merchantName} · {formatBase(s.priceBase)} QUSDC</p>
+      <p className="mt-2">{s.description}</p><p className="mt-3 text-sm">{s.merchantName}{s.identity?.status==="matched"?" · "+s.identity.name:""} · {formatBase(s.priceBase)} QUSDC</p>
     </li>)}</ul>
   </div>;
   const service=services.find(s=>s.id===id);
@@ -51,6 +51,7 @@ export function Directory({id}:{id?:string}) {
     <dl className="grid gap-3 rounded-lg border p-5 sm:grid-cols-2">
       <div><dt>Service identifier</dt><dd className="break-all">{service.id}</dd></div>
       <div><dt>Merchant</dt><dd>{service.merchantName}</dd></div>
+      {service.identity&&<div><dt>QIE ID</dt><dd>{service.identity.name} · {service.identity.status==="matched"?"Receiving wallet matched":service.identity.status.replaceAll("_"," ")}</dd></div>}
       <div><dt>Receiving wallet</dt><dd className="break-all">{service.merchant}</dd></div>
       <div><dt>Ownership</dt><dd>{service.walletVerified&&service.endpointVerified?"Wallet signature verified · endpoint attested by operator":"Project-operated service"}</dd></div>
       <div><dt>Catalog price</dt><dd>{formatBase(service.priceBase)} QUSDC · Live quote required</dd></div>
@@ -72,7 +73,7 @@ export function Directory({id}:{id?:string}) {
       <button className="underline" onClick={()=>void copy(example)}>Copy integration example</button>
       <Link className="underline" href="/developers">Developer documentation</Link>
       <Link className="underline" href={"/playground?objective="+encodeURIComponent("Assess whether "+service.id+" would help with this task: ")}>Open Agent Workspace</Link>
-      <Link className="underline" href="/app">Inspect merchant authorization</Link>
+      <Link className="underline" href={"/app?merchant="+encodeURIComponent(service.merchant)+"#merchants"}>Inspect merchant authorization</Link>
       {service.documentation&&<a className="underline" href={service.documentation} rel="noreferrer">Merchant documentation</a>}
     </div>
     <p role="status">{notice}</p>
