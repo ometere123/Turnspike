@@ -8,7 +8,7 @@ export type Result<T> = { ok: true; data: T } | { ok: false; error: string; stat
 
 export interface GatewayConfig {
   chainId: number; contract: string; token: string; merchant: string; priceBase: string; priceAddressBase: string;
-  confirmations: number; demoEnabled: boolean; explorer: string;
+  confirmations: number; explorer: string;
 }
 export interface GatewayStats { delivered: number; deliveredOwn: number; deliveredExternal: number; paidUndelivered24h: number }
 export interface Challenge {
@@ -17,14 +17,6 @@ export interface Challenge {
   /** Added in turnspike/1; absent on older gateways. */
   protocol?: string; paymentDeadline?: number;
 }
-export interface RunStep { step: string; ok: boolean; txHash?: string; detail?: unknown }
-export interface RunResult { steps: RunStep[]; data?: { blockNumber: number; timestamp: number; txCount: number; chainId: number; source: string } }
-export type Scenario = "allowed" | "over-cap" | "replay" | "unauthorized-merchant";
-export type DemoStatus =
-  | { enabled: false }
-  | { enabled: true; runsLast24h: number; txBudgetRemaining: number; txBudget: number; perIpHour: number; perIpDay: number; powBits: number; agentGasOk: boolean | null };
-export interface PowChallenge { token: string; bits: number; expires: number }
-
 async function call<T>(path: string, init?: RequestInit, timeoutMs = 20_000, accept402 = false): Promise<Result<T>> {
   const ctl = new AbortController();
   const t = setTimeout(() => ctl.abort(), timeoutMs);
@@ -41,27 +33,10 @@ async function call<T>(path: string, init?: RequestInit, timeoutMs = 20_000, acc
   } finally { clearTimeout(t); }
 }
 
-/** Finds a nonce so that sha256(`${salt}:${nonce}`) has at least `bits` leading zero bits. Yields to the UI regularly. */
-export async function solvePow(token: string, bits: number): Promise<string> {
-  const salt = token.split(".")[0];
-  const enc = new TextEncoder();
-  for (let n = 0; ; n++) {
-    const d = new Uint8Array(await crypto.subtle.digest("SHA-256", enc.encode(`${salt}:${n}`)));
-    let z = 0;
-    for (const b of d) { if (b === 0) { z += 8; continue; } z += Math.clz32(b) - 24; break; }
-    if (z >= bits) return String(n);
-    if (n % 2000 === 0) await new Promise((r) => setTimeout(r, 0));
-  }
-}
-
 export const gateway = {
   config: () => call<GatewayConfig>("/v1/config"),
   stats: () => call<GatewayStats>("/v1/stats"),
   health: () => call<{ ok: boolean }>("/healthz"),
-  demoStatus: () => call<DemoStatus>("/demo/status"),
-  demoChallenge: () => call<PowChallenge>("/demo/challenge"),
   /** An unpaid request: the real 402 challenge. */
   probe: () => call<Challenge>("/v1/block-summary", undefined, 20_000, true),
-  /** Runs the gateway's scripted agent (real mainnet transactions within the demo owner's on-chain limits). Needs a solved puzzle. */
-  run: (s: Scenario, pow: string) => call<RunResult>(`/demo/run/${s}`, { method: "POST", headers: { "x-demo-pow": pow } }, 150_000),
 };

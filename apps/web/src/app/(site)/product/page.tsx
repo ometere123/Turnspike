@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { Metadata } from "next";
 import { PageHero } from "@/components/page-hero";
 import { CtaBand, SectionHeader, WorkflowTimeline } from "@/components/marketing";
@@ -10,7 +11,7 @@ export const metadata: Metadata = {
 
 const NODES: [string, string, string][] = [
   ["Owner", "Wallet", "Funds the account, sets the agent, caps, merchants. Can pause, revoke and withdraw at any time."],
-  ["Agent", "Key", "Holds a key that can only call pay. No authority over policy or funds."],
+  ["Agent", "Key", "Selects useful services inside the configured policy. The authorized signer can settle a purchase."],
   ["Allowance contract", "On-chain", "Holds owner balances, enforces limits, consumes request IDs, emits Paid. No admin, no upgrade."],
   ["Merchant", "Address", "The address that receives QUSDC for the API. The owner allowlists it."],
   ["Gateway", "Off-chain", "Issues signed challenges, verifies receipts, persists responses for replay. Never holds funds or signs your payments."],
@@ -40,6 +41,7 @@ export default function ProductPage() {
 
       <section className="container py-14 sm:py-20">
         <SectionHeader eyebrow="The system" title="Who does what" />
+        <p className="mt-3 text-sm"><Link className="underline" href="/playground">Run an authorized agent</Link> · <Link className="underline" href="/app">Configure vault authority</Link></p>
         <div className="mt-8">
           <Tariff caption="Parties in the Turnspike system" head={["Party", "Lives in", "Role"]}
             colClass={["w-48 font-semibold", "w-32 whitespace-nowrap", ""]}

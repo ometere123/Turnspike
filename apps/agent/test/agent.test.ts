@@ -159,6 +159,24 @@ describe("agent budgets and tools",()=>{
     expect(()=>state.reserve(run,1)).toThrow("model_budget_exhausted");
     state.db.close();
   });
+
+  it("keeps delivered evidence visible when the summary cannot reserve model budget",async()=>{
+    const state=new State(file(),{...limits,live:1000});
+    let calls=0;
+    const done=await runAgent({state,objective:"Summarize a delivered report",model:DEFAULT_MODEL,budget:2000,configFingerprint:"fixture",
+      live:true,call:async()=>{calls++;return fake([{id:"call_paid",name:"purchase_service",arguments:"{}"}]);},
+      executor:run=>async()=>{
+        state.hold({key:"saved",run,url:origin,service:"test",amount:2000});
+        state.payment("saved","delivered");
+        state.event(run,"resource_delivered",{key:"saved",data:{netBase:"575000"}});
+        state.reserve(run,state.balance().liveRemainingMicroUsd);
+        return {};
+      }});
+    expect(done).toMatchObject({status:"data_ready",result:"model_budget_exhausted",spending:{confirmedBase:2000}});
+    expect(state.events(done.run).some(e=>e.type==="resource_delivered")).toBe(true);
+    expect(calls).toBe(1);
+    state.db.close();
+  });
 });
 
 it("uses real local settlement with task refusal, injected delivery outage, resume and grounded report",async()=>{

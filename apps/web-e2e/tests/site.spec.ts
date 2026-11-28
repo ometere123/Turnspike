@@ -135,52 +135,10 @@ test("WEB-07 gateway offline: home, playground and evidence say so and invent no
   await page.goto("/");
   await expect(page.getByText("The gate did not answer")).toBeVisible();
   await page.goto("/playground");
-  await expect(page.getByText("No results are simulated.", { exact: false })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Run the paid call" })).toBeDisabled();
+  await expect(page.getByRole("heading", {name:"Agent Workspace"})).toBeVisible();
+  await expect(page.getByRole("button", { name: "Start run" })).toHaveCount(0);
   await page.goto("/evidence");
   await expect(page.getByText("Usage counters are unavailable right now")).toBeVisible();
-});
-
-test("WEB-08 playground: an unpaid request shows a real 402; a rate limit is not reported as an outage", async ({ page }) => {
-  await page.goto("/playground");
-  await page.getByRole("button", { name: "Request without paying" }).click();
-  await expect(page.getByText("payment_required", { exact: false }).first()).toBeVisible();
-  await page.route(`${env.gw}/v1/block-summary`, (r) => r.fulfill({ status: 429, headers: CORS, json: { error: "rate_limited" } }));
-  await page.getByRole("button", { name: "Request without paying" }).click();
-  await expect(page.getByRole("alert").filter({ hasText: "rate limiting" })).toBeVisible();
-  await expect(page.getByText("Reachable", { exact: true })).toBeVisible();
-});
-
-test("WEB-09 playground: a run whose answer is lost is an unknown outcome, never 'Refused'", async ({ page }) => {
-  await page.route(`${env.gw}/v1/config`, async (r) => { const real = await (await r.fetch()).json(); await r.fulfill({ headers: CORS, json: { ...real, demoEnabled: true } }); });
-  await page.route(`${env.gw}/demo/**`, (r) => r.request().url().includes("/run/") ? r.abort("connectionreset")
-    : r.fulfill({ headers: CORS, json: r.request().url().endsWith("/challenge") ? { token: "salt.sig", bits: 1, expires: 9e9 } : { enabled: true, runsLast24h: 0, txBudgetRemaining: 5, txBudget: 5, perIpHour: 1, perIpDay: 1, powBits: 1, agentGasOk: true } }));
-  await page.goto("/playground");
-  await page.getByRole("button", { name: "Run the paid call" }).click();
-  await expect(page.getByText("Outcome unknown", { exact: true })).toBeVisible();
-  await expect(page.getByText("Refused", { exact: true })).toHaveCount(0);
-  await expect(page.getByText("Delivered", { exact: true })).toHaveCount(0);
-});
-
-test("WEB-09b playground: an unreadable 200 from a run is an unknown outcome too", async ({ page }) => {
-  await page.route(`${env.gw}/v1/config`, async (r) => { const real = await (await r.fetch()).json(); await r.fulfill({ headers: CORS, json: { ...real, demoEnabled: true } }); });
-  await page.route(`${env.gw}/demo/**`, (r) => r.request().url().includes("/run/") ? r.fulfill({ status: 200, headers: CORS, body: '{"steps":[{"st' })
-    : r.fulfill({ headers: CORS, json: r.request().url().endsWith("/challenge") ? { token: "salt.sig", bits: 1, expires: 9e9 } : { enabled: true, runsLast24h: 0, txBudgetRemaining: 5, txBudget: 5, perIpHour: 1, perIpDay: 1, powBits: 1, agentGasOk: true } }));
-  await page.goto("/playground");
-  await page.getByRole("button", { name: "Run the paid call" }).click();
-  await expect(page.getByText("Outcome unknown", { exact: true })).toBeVisible();
-  await expect(page.getByText("Refused", { exact: true })).toHaveCount(0);
-});
-
-test("WEB-09c playground: a puzzle request that fails means the run never started, not 'Refused'", async ({ page }) => {
-  await page.route(`${env.gw}/v1/config`, async (r) => { const real = await (await r.fetch()).json(); await r.fulfill({ headers: CORS, json: { ...real, demoEnabled: true } }); });
-  let runs = 0;
-  await page.route(`${env.gw}/demo/**`, (r) => { if (r.request().url().includes("/run/")) runs++; return r.request().url().endsWith("/challenge") ? r.abort("connectionreset") : r.fulfill({ headers: CORS, json: { enabled: true, runsLast24h: 0, txBudgetRemaining: 5, txBudget: 5, perIpHour: 1, perIpDay: 1, powBits: 1, agentGasOk: true } }); });
-  await page.goto("/playground");
-  await page.getByRole("button", { name: "Run the paid call" }).click();
-  await expect(page.getByText("Nothing was sent", { exact: false }).first()).toBeVisible();
-  await expect(page.getByText("Refused", { exact: true })).toHaveCount(0);
-  expect(runs).toBe(0);
 });
 
 test("WEB-10 slow network: the page is usable while the gateway is slow", async ({ page }) => {
@@ -196,8 +154,6 @@ test("WEB-11 nothing sensitive is stored or logged, and framing is refused", asy
   const logs: string[] = [];
   page.on("console", (m) => logs.push(m.text()));
   await page.goto("/playground");
-  await page.getByRole("button", { name: "Request without paying" }).click();
-  await expect(page.getByText("payment_required", { exact: false }).first()).toBeVisible();
   expect(await page.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }))).toBe("{}");
   expect(logs.join("\n")).not.toMatch(/"?sig"?\s*[:=]|0x[0-9a-f]{64}/i);
   expect((await request.get("/app")).headers()["x-frame-options"]).toBe("DENY");

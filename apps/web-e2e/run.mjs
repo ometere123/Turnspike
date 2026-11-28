@@ -1,7 +1,7 @@
 // Browser tests of the production web build against a LOCAL chain (Hardhat, reporting chain 1990 so the app's network
 // checks pass), the real TurnpikeAllowance contract, a labelled mock token, and a real local gateway on disposable SQLite.
 // Nothing touches QIE Mainnet. Run after: root npm ci, `npx hardhat compile`, building packages/client, npm ci in apps/web
-// and here, and `npx playwright install chromium` here.
+// and here, `npm ci --prefix apps/agent`, and `npx playwright install chromium` here.
 //   node apps/web-e2e/run.mjs [playwright arguments]      SKIP_BUILD=1 reuses apps/web/.next from a previous run
 import { spawn, spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
@@ -19,6 +19,7 @@ const { ContractFactory, HDNodeWallet, JsonRpcProvider, NonceManager } = require
 const win = process.platform === "win32";
 
 const RPC_PORT = 8945, GW_PORT = 8946, WEB_PORT = 3100;
+const WORKSPACE_PORT = 8947, WORKSPACE = `http://127.0.0.1:${WORKSPACE_PORT}`;
 const RPC = `http://127.0.0.1:${RPC_PORT}`, GW = `http://127.0.0.1:${GW_PORT}`;
 // Deterministic: the first two contracts deployed by Hardhat account 0. The web build needs them before they exist.
 const TOKEN = "0x5FbDB2315678afecb367f032d93F642f64180aa3", VAULT = "0xe7f1725E7734CE288F8367e1Bb143E90bb3F0512";
@@ -60,7 +61,11 @@ const bin = (dir, ...p) => join(dir, "node_modules", ...p);
 
 let code = 1;
 try {
-  for (const p of [RPC_PORT, GW_PORT, WEB_PORT]) if (!(await portFree(p))) throw new Error(`port ${p} is in use; stop whatever holds it first`);
+  for (const p of [RPC_PORT, GW_PORT, WEB_PORT, WORKSPACE_PORT]) if (!(await portFree(p))) throw new Error(`port ${p} is in use; stop whatever holds it first`);
+  const workspace = start(process.execPath, ["-r", "ts-node/register/transpile-only", "apps/agent/test/workspace-fixture.ts"], {
+    cwd: root, env: { ...process.env, WORKSPACE_TEST_PORT: String(WORKSPACE_PORT), WORKSPACE_TEST_ORIGIN: `http://127.0.0.1:${WEB_PORT}`, TURNSPIKE_LOG: "off" },
+  });
+  await up(WORKSPACE + "/v1/agent/config", workspace);
 
   const node = start(process.execPath, [bin(root, "hardhat/internal/cli/bootstrap.js"), "--config", "hardhat.e2e.config.ts", "node", "--port", String(RPC_PORT)], { cwd: root });
   await up(RPC, node, { method: "POST", headers: { "content-type": "application/json" }, body: '{"jsonrpc":"2.0","id":1,"method":"eth_chainId","params":[]}' });
@@ -80,7 +85,7 @@ try {
     cwd: root,
     env: {
       ...process.env, NODE_PATH: join(root, "node_modules"), PORT: String(GW_PORT), RPC_URL_1: RPC, CHAIN_ID: "1990", QUSDC_ADDRESS: TOKEN, ALLOWANCE_ADDRESS: VAULT,
-      MERCHANT_ADDRESS: MERCHANT, HMAC_SECRET: randomBytes(32).toString("hex"), DB_PATH: join(tmp, "gw.sqlite"), CONFIRMATIONS: "1", RECONCILE: "false", DEMO_ENABLED: "false", TURNSPIKE_LOG: "off",
+      MERCHANT_ADDRESS: MERCHANT, HMAC_SECRET: randomBytes(32).toString("hex"), DB_PATH: join(tmp, "gw.sqlite"), CONFIRMATIONS: "1", RECONCILE: "false", TURNSPIKE_LOG: "off",
     },
   });
   await up(`${GW}/healthz`, gw);
@@ -114,7 +119,7 @@ try {
   if (!process.env.SKIP_BUILD) {
     const b = spawnSync("npm", ["run", "build"], {
       cwd: web, shell: true, stdio: "inherit",
-      env: { ...process.env, NEXT_PUBLIC_CHAIN_ID: "1990", NEXT_PUBLIC_RPC_URL: RPC, NEXT_PUBLIC_ALLOWANCE_ADDRESS: VAULT, NEXT_PUBLIC_QUSDC_ADDRESS: TOKEN, NEXT_PUBLIC_MERCHANT_ADDRESS: MERCHANT, NEXT_PUBLIC_DEPLOY_BLOCK: "1", NEXT_PUBLIC_GATEWAY_URL: GW },
+      env: { ...process.env, NEXT_PUBLIC_CHAIN_ID: "1990", NEXT_PUBLIC_RPC_URL: RPC, NEXT_PUBLIC_ALLOWANCE_ADDRESS: VAULT, NEXT_PUBLIC_QUSDC_ADDRESS: TOKEN, NEXT_PUBLIC_MERCHANT_ADDRESS: MERCHANT, NEXT_PUBLIC_DEPLOY_BLOCK: "1", NEXT_PUBLIC_GATEWAY_URL: GW, NEXT_PUBLIC_AGENT_WORKSPACE_URL: WORKSPACE },
     });
     if (b.status !== 0) throw new Error("web build failed");
   }
@@ -130,7 +135,7 @@ try {
   // Not spawnSync: that would stop this process from draining the output of the node and the servers, and block them.
   const child = spawn(process.execPath, record ? [join(here, "record.mjs"), "local"] : [bin(here, "@playwright/test/cli.js"), "test", ...process.argv.slice(2)], {
     cwd: here, stdio: "inherit",
-    env: { ...process.env, E2E_BASE_URL: `http://127.0.0.1:${WEB_PORT}`, E2E_RPC: RPC, E2E_GW: GW, E2E_TOKEN: TOKEN, E2E_VAULT: VAULT, E2E_MERCHANT: MERCHANT, E2E_PAID_TX: bought.payment.txHash, E2E_PAID_ID: bought.payment.requestId, E2E_PLAIN_TX: plain.hash, E2E_REVERT_TX: refused.hash },
+    env: { ...process.env, E2E_BASE_URL: `http://127.0.0.1:${WEB_PORT}`, E2E_WORKSPACE: WORKSPACE, E2E_RPC: RPC, E2E_GW: GW, E2E_TOKEN: TOKEN, E2E_VAULT: VAULT, E2E_MERCHANT: MERCHANT, E2E_PAID_TX: bought.payment.txHash, E2E_PAID_ID: bought.payment.requestId, E2E_PLAIN_TX: plain.hash, E2E_REVERT_TX: refused.hash },
   });
   code = await new Promise((res) => child.on("exit", (c) => res(c ?? 1)));
 } catch (e) {

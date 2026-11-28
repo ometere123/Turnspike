@@ -47,7 +47,8 @@ export default function EvidencePage() {
         </section>
 
         <section className="space-y-5">
-          <SectionHeader title="Full demo sequence on mainnet" lead="Allowed, over-cap, replay, revoke, restore and withdraw, driven through the real gateway and middleware." />
+          <p className="mb-4 text-sm">The model-driven workspace uses a separate execution history. The transactions below are historical protocol evidence.</p>
+          <SectionHeader title="Historical scripted verification on mainnet" lead="Allowed, over-cap, replay, revoke, restore and withdraw, driven through the real gateway and middleware." />
           <ReceiptRoll label="Full demo sequence transactions" rows={DEMO_RUN} />
         </section>
 

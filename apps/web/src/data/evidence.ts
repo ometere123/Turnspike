@@ -41,7 +41,7 @@ export const SDK_RUN: EvidenceTx[] = [
 ];
 
 export const PLAYGROUND_RUN: EvidenceTx[] = [
-  { label: "Public playground: paid call", hash: "0xde6b53d5e40726d0c5096b3c5fc017bb0b91aa97b4c785f94b344c4c142b0af2", outcome: "success", note: "24 November 2026, 0.001 QUSDC, delivered", source: "evidence/M10_live_purchase_2026-11-24.md" },
+  { label: "Historical scripted playground: paid call", hash: "0xde6b53d5e40726d0c5096b3c5fc017bb0b91aa97b4c785f94b344c4c142b0af2", outcome: "success", note: "24 November 2026, 0.001 QUSDC, delivered", source: "evidence/M10_live_purchase_2026-11-24.md" },
 ];
 
 export const OWNER_CYCLE: EvidenceTx[] = [
@@ -71,7 +71,7 @@ export const LIVE_DEMO: EvidenceTx[] = [
 export interface TestRecord { name: string; result: string; file: string }
 export const TESTS: TestRecord[] = [
   { name: "Contract tests (TEST-C01 to C13, SEC-008 ABI check, token-conservation fuzz)", result: "15 passing; contract line coverage 100%, branch 87.5%", file: "evidence/M1_contract_tests.txt" },
-  { name: "Middleware, gateway and demo-guard tests (protocol, security, retention, reconciliation, fenced leases, response fidelity, request binding, demo quotas, paid endpoints)", result: "50 passing on a local chain, including a real process crash and restart, concurrent redemption, chain reconciliation of an unredeemed payment, a handler slower than its lease, binary responses, a simulated reorg and storage failures", file: "docs/RELEASE_QA.md" },
+  { name: "Historical release middleware, gateway and demo-guard tests (protocol, security, retention, reconciliation, fenced leases, response fidelity, request binding, demo quotas, paid endpoints)", result: "50 passing on a local chain, including a real process crash and restart, concurrent redemption, chain reconciliation of an unredeemed payment, a handler slower than its lease, binary responses, a simulated reorg and storage failures", file: "docs/RELEASE_QA.md" },
   { name: "Agent client SDK (@turnspike-qie/client) against the real middleware and contract", result: "39 passing: trusted payment, replay without second payment, price ceiling, untrusted merchant and origin, wrong network, low balance, paused, revoked, unlisted merchant, no gas, dry run, decline, expiry, gateway down after payment, crash between broadcast and journal write, unconfirmed transaction, delayed gateway, state change before broadcast", file: "docs/RELEASE_QA.md" },
   { name: "CLI (turnspike) on a local chain", result: "11 passing: usage and exit codes, init without secrets, account inspect, probe, refusal without confirmation, dry run, pay and verify, policy refusals, wrong password, doctor", file: "docs/RELEASE_QA.md" },
   { name: "MCP server over stdio, both protocol versions, and the read-only Worker in workerd (local chain)", result: "14 and 4 passing: payment only after a yes, refusals, price raised after the yes, hosts and redirects refused, concurrent calls, restart. No real payment made", file: "packages/mcp/README.md" },

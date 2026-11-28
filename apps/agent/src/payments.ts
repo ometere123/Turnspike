@@ -49,6 +49,14 @@ export function paymentRuntime(raw: unknown, key: string, state: State, journal:
   async function chainCheck() {
     if (BigInt(await provider.send("eth_chainId",[])) !== BigInt(config.chainId) || !same(await vault.token(),config.token)) throw new Error("wrong_network");
   }
+  async function readPolicy() {
+    await chainCheck();
+    const [a,spent,gas,...permissions] = await Promise.all([vault.account(config.owner),vault.spentToday(config.owner),
+      provider.getBalance(config.agent),...config.services.map(s=>vault.allowedMerchant(config.owner,s.merchant))]);
+    return { balanceBase:number(a.balance), perCallCapBase:number(a.perCallCap), dailyCapBase:number(a.dailyCap),
+      remainingUtcDayBase:number(BigInt(a.dailyCap)>BigInt(spent)?BigInt(a.dailyCap)-BigInt(spent):0n),paused:a.paused,
+      agentAuthorized:same(a.agent,config.agent),agentGasWei:number(gas),merchants:config.services.map((s,i)=>({service:s.id,allowed:permissions[i]})) };
+  }
   async function verify(p: Purchase) {
     await chainCheck();
     const stored = await journal.get(p.key);
@@ -152,10 +160,14 @@ export function paymentRuntime(raw: unknown, key: string, state: State, journal:
       }
       state.payment(p.key,"paid_pending");
       event("payment_confirmed",{key:p.key,...proof});
-      const data = dataForModel(svc,await result.response.json(),config,p.url);
+      const raw = await result.response.json();
+      const data = dataForModel(svc,raw,config,p.url);
       state.payment(p.key,"delivered");
       const value = {key:p.key, service:svc.id, amountBase:p.amount, replayed:result.replayed, settlement:proof, data};
-      event("resource_delivered",value);
+      event("resource_delivered",{...value,...(svc.kind==="activity" ? { provenance:{
+        snapshotBlockHash:raw.provenance.snapshotBlockHash,snapshotBlockTimestamp:raw.provenance.snapshotBlockTimestamp,
+        requestedBlocks:raw.coverage.requestedBlocks, scannedBlocks:raw.coverage.scannedBlocks,
+      }} : {})});
       return value;
     }
     return async (name: string, json: string): Promise<unknown> => {
@@ -172,14 +184,9 @@ export function paymentRuntime(raw: unknown, key: string, state: State, journal:
         return services;
       }
       if (name === "get_spending_policy") {
-        await chainCheck();
-        const [a,spent,gas,...permissions] = await Promise.all([vault.account(config.owner),vault.spentToday(config.owner),
-          provider.getBalance(config.agent),...config.services.map(s=>vault.allowedMerchant(config.owner,s.merchant))]);
+        const policy = await readPolicy();
         const purchases = state.purchases(run);
-        const result = { balanceBase:number(a.balance), perCallCapBase:number(a.perCallCap), dailyCapBase:number(a.dailyCap),
-          remainingUtcDayBase:number(BigInt(a.dailyCap) > BigInt(spent) ? BigInt(a.dailyCap)-BigInt(spent) : 0n), paused:a.paused, agentAuthorized:same(a.agent,config.agent),
-          agentGasWei:number(gas), taskRemainingBase:state.run(run)!.budget-purchases.reduce((sum,p)=>sum+p.amount,0),
-          merchants:config.services.map((s,i)=>({service:s.id,allowed:permissions[i]})) };
+        const result = { ...policy, taskRemainingBase:state.run(run)!.budget-purchases.reduce((sum,p)=>sum+p.amount,0) };
         event("policy_checked",result);
         return result;
       }
@@ -216,5 +223,5 @@ export function paymentRuntime(raw: unknown, key: string, state: State, journal:
       return deliver(state.purchase(key)!,svc,false);
     };
   }
-  return { config, executor, close:()=>provider.destroy() };
+  return { config, executor, readPolicy, close:()=>provider.destroy() };
 }

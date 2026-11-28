@@ -17,7 +17,11 @@ An AI agent that can pay for APIs needs a budget it cannot break. The owner post
 - The CLI, read-only: `npx @turnspike-qie/cli@0.1.1 network status`
 - The MCP server, read-only, for any MCP app: https://turnspike-mcp.delealufejoel.workers.dev/mcp
 
-## Run it yourself (local chain, test token, no money)
+## Inspect the browser workspace
+
+The development checkout exposes `/playground` as an authorized Agent Workspace. See [Phase 04](docs/HACKATHON_PHASE_04.md) for local setup and fixture evidence. [Phase 03](docs/HACKATHON_PHASE_03.md) records the genuine OpenAI execution against a local vault. Mainnet receipts above are separate historical protocol evidence.
+
+## Run the protocol locally (test token)
 ```sh
 npm ci --legacy-peer-deps && npx hardhat compile && npx hardhat test
 (cd packages/middleware && npm install && npm run build) && (cd packages/client && npm install && npm run build)

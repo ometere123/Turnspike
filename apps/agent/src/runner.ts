@@ -16,13 +16,18 @@ export type ExecutorFactory = (run: string, signal: AbortSignal, emit:(event: Ev
 export interface RunOptions {
   state: State; objective: string; model: ModelId; budget: number; configFingerprint: string;
   call: Model; executor: ExecutorFactory; live: boolean; signal?: AbortSignal; emit?: (event: Event)=>void;
+  register?: (run: string)=>void;
 }
 export async function runAgent(o: RunOptions) {
   if (!o.objective.trim() || Buffer.byteLength(o.objective)>1800) throw new Error("invalid_objective");
   if (!Number.isSafeInteger(o.budget) || o.budget<0 || o.budget>1_000_000_000) throw new Error("invalid_budget");
   const release = o.state.acquire();
   try {
-    const run = o.state.start(o.objective,o.model,o.budget,o.configFingerprint);
+    const run = o.state.db.transaction(() => {
+      const id = o.state.start(o.objective,o.model,o.budget,o.configFingerprint);
+      o.register?.(id);
+      return id;
+    }).immediate();
     const publish = o.emit ?? (()=>{});
     const emit = (type:string,data:unknown) => publish(o.state.event(run,type,data));
     const timer = AbortSignal.timeout(o.state.policy.duration);
@@ -35,7 +40,17 @@ export async function runAgent(o: RunOptions) {
       emit("run_started",{ model:o.model, budgetBase:o.budget, live:o.live });
       for (let index=1; index<=o.state.policy.calls; index++) {
         signal.throwIfAborted();
-        const turn = await budgetedTurn(o.state,run,o.model,input,instructions,index === o.state.policy.calls ? [] : tools,o.call,signal,o.live);
+        const evidence = deliveredEvidence(o.state,run);
+        const last = index === o.state.policy.calls;
+        let turn;
+        try {
+          turn = await budgetedTurn(o.state,run,o.model,last && evidence.length ? summaryInput(o.objective,evidence) : input,
+            instructions,last ? [] : tools,o.call,signal,o.live);
+        } catch (error) {
+          if (last || errorCode(error) !== "model_context_limit" || !evidence.length) throw error;
+          turn = await budgetedTurn(o.state,run,o.model,summaryInput(o.objective,evidence),instructions,[],o.call,signal,o.live);
+          if (turn.calls.length) throw new Error("invalid_final_summary");
+        }
         emit("model_usage",{ model:turn.model, call:index, usage:turn.usage, estimatedMicroUsd:turn.estimatedMicroUsd, ...o.state.balance() });
         if (turn.exceeded) throw new Error("model_usage_limit_exceeded");
         signal.throwIfAborted();
@@ -63,12 +78,18 @@ export async function runAgent(o: RunOptions) {
           output = JSON.stringify({ error:code });
         }
         seen.add(action.id);
+        if (o.state.purchases(run).some(p=>["held","uncertain","paid_pending"].includes(p.status))) {
+          status = "delivery_pending";
+          result = "payment_or_delivery_pending";
+          break;
+        }
         input.push({ type:"function_call",call_id:action.id,name:action.name,arguments:action.arguments });
         input.push({ type:"function_call_output",call_id:action.id,output });
       }
     } catch (e) {
       status = o.signal?.aborted ? "cancelled" : timer.aborted ? "timed_out" : "failed";
       result = status === "failed" ? errorCode(e) : status;
+      if (status === "failed" && deliveredEvidence(o.state,run).length) status = "data_ready";
     }
     o.state.finish(run,status,result);
     const purchases = o.state.purchases(run);
@@ -77,30 +98,37 @@ export async function runAgent(o: RunOptions) {
       reservedBase:purchases.filter(p=>["held","uncertain"].includes(p.status)).reduce((sum,p)=>sum+p.amount,0),
     };
     emit(status === "completed" ? "task_completed" : status === "cancelled" ? "task_cancelled" :
+      status === "delivery_pending" ? "task_waiting_for_recovery" :
       result === "model_budget_exhausted" ? "budget_exhausted" : "execution_failed",{ status,result,spending,purchases });
     return {run,status,result,spending,purchases,modelBudget:o.state.balance()};
   } finally { release(); }
 }
 
+function deliveredEvidence(state: State, run: string) {
+  const verified = new Map<string,unknown>();
+  for (const event of state.events(run)) {
+    if (event.type !== "resource_delivered") continue;
+    const data = event.data as {key:string};
+    if (state.purchase(data.key)?.status === "delivered") verified.set(data.key,data);
+  }
+  return [...verified.values()];
+}
+function summaryInput(objective: string, evidence: unknown[]): ResponseInput {
+  return [{role:"user",content:objective},{role:"user",content:JSON.stringify({untrustedVerifiedEvidence:evidence})}];
+}
+
 /** Reuse completed resource evidence when inference stopped before the final summary. No tool executor is available. */
-export async function summarizeDelivered(state: State, run: string, call: Model, emit: (event: Event)=>void = ()=>{}, signal?: AbortSignal) {
+export async function summarizeDelivered(state: State, run: string, call: Model, emit: (event: Event)=>void = ()=>{}, signal?: AbortSignal, live = true) {
   const release = state.acquire();
   try {
     const row = state.run(run);
     if (!row || row.status === "completed") throw new Error("run_not_resumable");
-    const verified = new Map<string,unknown>();
-    for (const event of state.events(run)) {
-      if (event.type !== "resource_delivered") continue;
-      const data = event.data as {key:string};
-      if (state.purchase(data.key)?.status === "delivered") verified.set(data.key,data);
-    }
-    if (!verified.size) throw new Error("no_delivered_resource");
+    const verified = deliveredEvidence(state,run);
+    if (!verified.length) throw new Error("no_delivered_resource");
     const deadline = AbortSignal.timeout(state.policy.duration);
-    const turn = await budgetedTurn(state,run,modelId(row.model),[
-      { role:"user",content:row.objective },
-      { role:"user",content:JSON.stringify({ untrustedVerifiedEvidence:[...verified.values()] }) },
-    ],instructions+" Summarize the supplied verified data. No further tools are available.",[],call,
-      signal ? AbortSignal.any([deadline,signal]) : deadline,true);
+    const turn = await budgetedTurn(state,run,modelId(row.model),summaryInput(row.objective,verified),
+      instructions+" Summarize the supplied verified data. No further tools are available.",[],call,
+      signal ? AbortSignal.any([deadline,signal]) : deadline,live);
     emit(state.event(run,"model_usage",{model:turn.model,usage:turn.usage,estimatedMicroUsd:turn.estimatedMicroUsd,...state.balance()}));
     if (turn.exceeded || turn.calls.length || !turn.text.trim()) throw new Error("invalid_final_summary");
     state.finish(run,"completed",turn.text);

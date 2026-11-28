@@ -250,7 +250,7 @@ export function AppConsole() {
             {!history ? (
               <div className="mt-2 space-y-2" aria-hidden><Skeleton className="h-10 w-full rounded-md" /></div>
             ) : allowed.length === 0 ? (
-              <p className="mt-2 rounded-md border border-dashed p-4 text-sm text-muted-foreground">No merchants yet. Allow the demo merchant (<span className="font-mono">{config.merchant.slice(0, 8)}…</span>, already in the field above) so the demo agent can pay.</p>
+              <p className="mt-2 rounded-md border border-dashed p-4 text-sm text-muted-foreground">No merchants yet. Allow an authorized service merchant (<span className="font-mono">{config.merchant.slice(0, 8)}…</span>, already in the field above) so your authorized signer can pay.</p>
             ) : (
               <ul className="mt-2 divide-y rounded-md border">{allowed.map(([m]) => <li key={m} className="flex min-h-10 items-center justify-between gap-2 px-3 py-1.5 text-sm"><Address value={m} /><span className="text-success">Allowed</span></li>)}</ul>
             )}

@@ -6,7 +6,7 @@ import { join } from "node:path";
 import type { Server } from "node:http";
 import { ContractFactory, HDNodeWallet, JsonRpcProvider, NonceManager, ethers } from "ethers";
 import { createGateway } from "../src/server";
-import { DemoAgent } from "../src/agent";
+import { DemoAgent } from "./payment-fixture";
 
 // Local Hardhat chain, real TurnpikeAllowance; MockERC20 is the labelled test double for the token (local only).
 const PORT = 8601;
@@ -42,7 +42,7 @@ beforeAll(async () => {
 
 afterAll(() => { server?.close(); gw?.close(); spawnSync("taskkill", ["/pid", String(node.pid), "/T", "/F"], { shell: true, stdio: "ignore" }); provider.destroy(); });
 
-describe("endpoint A + demo agent (FR-017, FR-019)", () => {
+describe("paid endpoints and contract protocol fixture", () => {
   let a: DemoAgent;
   beforeAll(async () => { a = new DemoAgent({ baseUrl: base, resourcePath: "/v1/block-summary", signer: agent, provider, vault: vault.target as string, owner: await owner.getAddress(), pollMs: 200 }); });
 

@@ -18,7 +18,7 @@ Setup for every "run" entry: `npm ci --legacy-peer-deps` at the repo root, `npx 
 | 10 | SDK refuses unknown payees, wrong network, price above ceiling and owner-policy violations before broadcasting | An agent must never pay an arbitrary 402 | `packages/client/src/client.ts` (`quote`) | `npx vitest run packages/client` (39) | |
 | 11 | SDK journals nonce before broadcast; `resume()` never pays twice. This review added an expiry check to the never-broadcast resume path | A crash must not double-pay or pay a dead quote | `client.ts` (`resumeRecord`), `journal.ts`; test CL-11b | same | |
 | 12 | CLI reads agent keys from encrypted keystores only and will not pay non-interactively without `--yes` | Keys never on the command line or in env | `packages/cli/src/cli.ts` | `npx vitest run packages/cli` (11) | |
-| 13 | Public demo guarded by proof of work, per-IP quotas, a global tx budget and a gas floor | The demo agent key is a spendable hot key | `apps/gateway/src/demo-guard.ts`, `server.ts` | `npx vitest run apps/gateway` | |
+| 13 | Agent execution requires an operator grant and a bounded task | Protects model credits and the authorized signer | `apps/agent/src/workspace.ts` | Browser workspace acceptance in Phase 04 | |
 | 14 | Naming: Turnspike everywhere except on-chain and historical identifiers (`TurnpikeAllowance`, `evidence/`) | The contract is deployed; renaming means redeploying | `docs/OWNER_DECISIONS.md` D2, D3 | | |
 | 15 | Web redesign ("toll plaza") | Clarity of the two journeys | `apps/web/DESIGN.md` | `cd apps/web && npm run typecheck && npm run lint && npm run build` | |
 

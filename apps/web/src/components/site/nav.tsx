@@ -10,7 +10,7 @@ import { Logo } from "./logo";
 
 export const NAV = [
   { href: "/product", label: "Product" },
-  { href: "/playground", label: "Playground" },
+  { href: "/playground", label: "Agent Workspace" },
   { href: "/operations", label: "Operations" },
   { href: "/developers", label: "Developers" },
   { href: "/security", label: "Security" },

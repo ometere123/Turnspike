@@ -11,7 +11,7 @@ const RETRY_AFTER = 4;
 const MAX_RESPONSE = 1_048_576;
 const hex32 = /^0x[0-9a-fA-F]{64}$/;
 const address = /^0x[0-9a-fA-F]{40}$/;
-const FREE = ["/healthz", "/readyz", "/v1/config", "/v1/stats", "/v1/history", "/v1/payments/:requestId", "/demo/status"];
+const FREE = ["/healthz", "/readyz", "/v1/config", "/v1/stats", "/v1/history", "/v1/payments/:requestId"];
 
 interface Settings extends ChainConfig { token: string; ttl: number; retention: number; lease: number; perDay: number; perMinute: number; own: string[]; origins: string[]; payments: boolean; secrets: string[]; fromBlock: number }
 
@@ -109,11 +109,10 @@ async function route(req: Request, url: URL, env: Env, ctx: ExecutionContext, cf
     return json({ ok: storage && rpc.ok, storage, rpc: rpc.ok, head: rpc.head, payments: cfg.payments }, storage && rpc.ok ? 200 : 503);
   }
   if (path === "/v1/config") {
-    return json({ chainId: cfg.chainId, contract: cfg.contract, token: cfg.token, merchant: cfg.merchant, priceBase: "1000", priceAddressBase: "1000", priceActivityBase: "2000", confirmations: cfg.confirmations, demoEnabled: false, paymentsEnabled: cfg.payments, explorer: env.EXPLORER });
+    return json({ chainId: cfg.chainId, contract: cfg.contract, token: cfg.token, merchant: cfg.merchant, priceBase: "1000", priceAddressBase: "1000", priceActivityBase: "2000", confirmations: cfg.confirmations, paymentsEnabled: cfg.payments, explorer: env.EXPLORER });
   }
   if (path === "/v1/stats") return json(await store(ledger.stats(cfg.own)));
   if (path === "/v1/history") return json({ payments: await store(ledger.recent(Number(url.searchParams.get("limit") ?? 20) || 20)) });
-  if (path === "/demo/status") return json({ enabled: false });
   const status = /^\/v1\/payments\/(0x[0-9a-fA-F]{64})$/.exec(path);
   if (status) {
     const id = status[1]!.toLowerCase();
