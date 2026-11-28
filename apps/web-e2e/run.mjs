@@ -59,13 +59,14 @@ async function portFree(port) {
 const art = (p) => JSON.parse(readFileSync(join(root, "artifacts/contracts", p), "utf8"));
 const bin = (dir, ...p) => join(dir, "node_modules", ...p);
 
-const live = process.argv[2] === "phase05-live";
+const livePhase = process.argv[2] === "phase05b-live" ? "505" : process.argv[2] === "phase05-live" ? "5" : "";
+const live = Boolean(livePhase);
 const liveGrant = live ? randomBytes(32).toString("hex") : "";
 let code = 1;
 try {
   for (const p of [RPC_PORT, GW_PORT, WEB_PORT, WORKSPACE_PORT]) if (!(await portFree(p))) throw new Error(`port ${p} is in use; stop whatever holds it first`);
   const workspace = start(process.execPath, ["-r", "ts-node/register/transpile-only", live ? "apps/agent/test/phase05-live-workspace.ts" : "apps/agent/test/workspace-fixture.ts"], {
-    cwd: root, env: { ...process.env, ...(live?{PHASE05_LIVE:"one-browser-run",PHASE05_LIVE_GRANT:liveGrant}:{}), WORKSPACE_TEST_PORT: String(WORKSPACE_PORT), WORKSPACE_TEST_ORIGIN: `http://127.0.0.1:${WEB_PORT}`, TURNSPIKE_LOG: "off" },
+    cwd: root, env: { ...process.env, ...(live?{PHASE05_LIVE:"one-browser-run",PHASE05_LIVE_GRANT:liveGrant,PHASE05_LIVE_PHASE:livePhase}:{}), WORKSPACE_TEST_PORT: String(WORKSPACE_PORT), WORKSPACE_TEST_ORIGIN: `http://127.0.0.1:${WEB_PORT}`, TURNSPIKE_LOG: "off" },
   });
   await up(WORKSPACE + "/v1/agent/config", workspace);
 
@@ -135,7 +136,7 @@ try {
   if (process.argv[2] === "serve") { console.log(`serving ${`http://127.0.0.1:${WEB_PORT}`} (local chain ${RPC}, gateway ${GW}); paid example ${bought.payment.txHash}; Ctrl+C stops`); await new Promise(() => {}); }
   if (live) {
     const {verifyLive}=await import("./phase05-live.mjs");
-    await verifyLive({base:`http://127.0.0.1:${WEB_PORT}`,api:WORKSPACE,grant:liveGrant,output:join(here,"results","phase05")});
+    await verifyLive({base:`http://127.0.0.1:${WEB_PORT}`,api:WORKSPACE,grant:liveGrant,output:join(here,"results",livePhase==="505"?"phase05b":"phase05")});
     code=0;
   } else {
     const record = process.argv[2] === "record"; // see record.mjs; RECORD_TERMINAL is the saved output of examples/end-to-end/run.mjs

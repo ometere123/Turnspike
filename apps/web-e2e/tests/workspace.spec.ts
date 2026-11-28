@@ -53,6 +53,8 @@ test("workspace buys on the local chain, survives reload, summarizes automatical
   expect(record.purchases).toHaveLength(1);
   expect(record.evidence.some((e:{type:string})=>e.type==="payment_confirmed")).toBe(true);
   const full=await (await request.get(path("/runs/"+id+"/events"),{headers:headers()})).json();
+  expect(full.events.map((e:{type:string})=>e.type)).toEqual(expect.arrayContaining(
+    ["service_discovered","policy_checked","quote_received","payment_submitted","payment_confirmed","resource_delivered","task_completed"]));
   const resumed=await (await request.get(path("/runs/"+id+"/events?after="+full.events[0].seq),{headers:headers()})).json();
   expect(resumed.events.map((e:{seq:number})=>e.seq)).toEqual(full.events.slice(1).map((e:{seq:number})=>e.seq));
   await page.getByText("Inspect report and provenance").click();

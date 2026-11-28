@@ -85,3 +85,7 @@ Use `runAgent(options)` from `apps/agent/src/runner.ts` on the trusted server si
 Replace the scripted `/demo/run/:scenario`, `/demo/challenge` and demo status integration in `apps/gateway/src/server.ts`, `agent.ts`, and `demo-guard.ts` after the new UI has been verified. Update `apps/web/src/lib/gateway.ts`, the Playground components and page, security and developers pages, and related demo references in the README, judge guide, product vision, Cloudflare documentation and browser tests. Preserve deterministic contract and middleware tests as tests. The deployed application and MCP confirmation flow are separate from this runtime.
 
 Production would require a reviewed signer and network policy, persistent protected state, authenticated owner-scoped execution, production gateway verification and explicit mainnet spending authorization. This phase issues transactions only on a loopback local chain.
+
+## Phase 05B context stabilization
+
+The browser runtime now sends compact service and policy summaries and records the input bound beside provider usage. The reserved final call uses verified evidence without payment tools. See [Phase 05B](HACKATHON_PHASE_05B.md) for the genuine browser acceptance record.

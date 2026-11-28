@@ -45,7 +45,7 @@ export function Directory({id}:{id?:string}) {
   async function copy(value:string) {
     try { await navigator.clipboard.writeText(value);setNotice("Copied."); } catch {setNotice("Clipboard unavailable. Select the text to copy it.");}
   }
-  return <div className="container max-w-4xl space-y-5 py-12">
+  return <div className="container max-w-4xl space-y-4 py-8">
     <Link className="underline" href="/services">Service directory</Link>
     <h1 className="h-section">{service.name}</h1><p className="lead">{service.description}</p>
     <dl className="grid gap-3 rounded-lg border p-5 sm:grid-cols-2">
@@ -54,7 +54,7 @@ export function Directory({id}:{id?:string}) {
       <div><dt>Receiving wallet</dt><dd className="break-all">{service.merchant}</dd></div>
       <div><dt>Ownership</dt><dd>{service.walletVerified&&service.endpointVerified?"Wallet signature verified · endpoint attested by operator":"Project-operated service"}</dd></div>
       <div><dt>Catalog price</dt><dd>{formatBase(service.priceBase)} QUSDC · Live quote required</dd></div>
-      <div><dt>Chain</dt><dd>{service.chainId}</dd></div>
+      <div><dt>Chain</dt><dd>{/^(localhost|127\.0\.0\.1|\[::1\])$/.test(new URL(service.endpoint).hostname)?"Local gateway · chain ":"Chain "}{service.chainId}</dd></div>
       <div className="sm:col-span-2"><dt>Endpoint</dt><dd className="break-all">{service.method} {service.endpoint}</dd></div>
     </dl>
     <p>{service.limitations} Live availability has not been checked by this directory.</p>

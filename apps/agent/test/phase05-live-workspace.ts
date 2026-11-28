@@ -13,6 +13,8 @@ async function main(){
   if(process.env.PHASE05_LIVE!=="one-browser-run") throw new Error("live_confirmation_required");
   const origin=process.env.WORKSPACE_TEST_ORIGIN!;
   const grant=process.env.PHASE05_LIVE_GRANT!;
+  const phase=process.env.PHASE05_LIVE_PHASE==="505" ? 505 : 5;
+  const grantId="phase"+phase+"-live";
   if(!/^http:\/\/127\.0\.0\.1:\d+$/.test(origin) || !/^[0-9a-f]{64}$/.test(grant)) throw new Error("invalid_live_harness_config");
   const env=parseEnv(readFileSync(join(root,".env"),"utf8"));
   const directory=env.AGENT_STATE_DIR || join(root,".agent-state");
@@ -23,22 +25,22 @@ async function main(){
   preflight.db.close();
   const state=new State(ledger,{...limits,live:Math.min(limits.live,before+5000),task:5000,output:400});
   state.db.exec("CREATE TABLE IF NOT EXISTS live_acceptance (phase INTEGER PRIMARY KEY)");
-  if(state.db.prepare("SELECT phase FROM live_acceptance WHERE phase=5").get()) throw new Error("live_acceptance_consumed");
+  if(state.db.prepare("SELECT phase FROM live_acceptance WHERE phase=?").get(phase)) throw new Error("live_acceptance_consumed");
   const local=await fixture();
-  const runtime=paymentRuntime(local.config,local.agent.privateKey,state,new FileJournal(join(directory,"phase05-local-journal.json")));
+  const runtime=paymentRuntime(local.config,local.agent.privateKey,state,new FileJournal(join(directory,"phase"+phase+"-local-journal.json")));
   let selectedRun:string|undefined;
   const call=openAI(env.OPENAI_API_KEY.trim());
   const {app,cancel}=workspace({state,origin, model:DEFAULT_MODEL,live:true,enabled:()=>true,
     call:async (request,signal)=>{
       if(!selectedRun){
-        state.db.prepare("INSERT INTO live_acceptance VALUES (5)").run();
-        selectedRun=(state.db.prepare("SELECT run FROM workspace_runs WHERE grantId='phase05-live' ORDER BY created DESC LIMIT 1").get() as {run:string}).run;
+        state.db.prepare("INSERT INTO live_acceptance VALUES (?)").run(phase);
+        selectedRun=(state.db.prepare("SELECT run FROM workspace_runs WHERE grantId=? ORDER BY created DESC LIMIT 1").get(grantId) as {run:string}).run;
       }
       const current=state.run(selectedRun);
       if(current?.status!=="running") throw new Error("live_acceptance_consumed");
       return call(request,signal);
     },
-    grants:[{id:"phase05-live",hash:sha(grant),label:"Project-operated local acceptance",mode:"project",dailyRuns:1,
+    grants:[{id:grantId,hash:sha(grant),label:"Project-operated local acceptance",mode:"project",dailyRuns:1,
       runtime,fingerprint:sha(JSON.stringify(runtime.config))}]});
   app.listen(Number(process.env.WORKSPACE_TEST_PORT),"127.0.0.1");
   const stop=async()=>{cancel();runtime.close();await local.stop();state.db.close();};

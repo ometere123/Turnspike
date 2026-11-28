@@ -18,6 +18,11 @@ export function formatBase(value:number|string|bigint,decimals=6) {
   const number=BigInt(value), absolute=number<0n?-number:number, scale=10n**BigInt(decimals);
   return (number<0n?"-":"")+String(absolute/scale)+"."+String(absolute%scale).padStart(decimals,"0");
 }
+export function formatGas(value:string) {
+  const wei=BigInt(value);
+  if (wei>0n && wei<1_000_000_000_000n) return "<0.000001";
+  return formatBase(wei/1_000_000_000_000n).replace(/\.?0+$/, "");
+}
 export function parseQusdc(value:string) {
   if(!/^\d{1,7}(?:\.\d{1,6})?$/.test(value)) return null;
   const [whole,fraction=""]=value.split(".");

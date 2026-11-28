@@ -65,3 +65,7 @@ Keep the catalog on the existing persistent workspace volume with protected file
 ## Phase 06
 
 Read approved public definitions through GET /v1/catalog. Keep owner and signer authority in the existing grant and vault checks. Any Phase 06 wallet or identity integration should add separately typed, independently verified evidence to registrations while retaining signed wallet control, endpoint control and explicit operator publication. Keep network additions gated by a separately approved settlement plan.
+
+## Follow-up
+
+[Phase 05B](HACKATHON_PHASE_05B.md) reconstructs the input guard failure and records the separately authorized genuine browser run. The original Phase 05 ledger entries remain intact.

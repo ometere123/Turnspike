@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { formatBase,parseQusdc } from "@/lib/catalog";
+import { formatBase,formatGas,parseQusdc } from "@/lib/catalog";
 import { Button } from "@/components/ui/button";
 
 const api=process.env.NEXT_PUBLIC_AGENT_WORKSPACE_URL?.replace(/\/$/,"");
@@ -59,7 +59,7 @@ export function Workspace() {
     sessionStorage.setItem(grantKey,next);setGrant(next);setEntry("");
   }
   function disconnect() {sessionStorage.removeItem(grantKey);setGrant("");}
-  return <div className="container py-12 sm:py-16">
+  return <div className="container py-8 sm:py-12">
     <div className="max-w-3xl">
       <h1 className="h-section">Agent Workspace</h1>
       <p className="lead mt-4">Give an agent a task and a spending limit. It can buy useful API data within the authority already granted to its signer.</p>
@@ -218,11 +218,11 @@ function Connected({grant,disconnect}:{grant:string;disconnect:()=>void}) {
           {policy&&<><div><dt>Vault balance</dt><dd>{units(policy.balanceBase)} QUSDC</dd></div>
           <div><dt>Remaining UTC-day allowance</dt><dd>{units(policy.remainingUtcDayBase)} QUSDC</dd></div>
           <div><dt>Contract per-call cap</dt><dd>{units(policy.perCallCapBase)} QUSDC</dd></div>
-          <div><dt>Signer gas balance</dt><dd className="break-all">{formatBase(policy.agentGasWei,18)} QIE</dd></div>
+          <div><dt>Signer gas balance</dt><dd className="break-all">{formatGas(policy.agentGasWei)} QIE</dd></div>
           <div><dt>Contract status</dt><dd>{policy.paused?"Paused":policy.agentAuthorized?"Agent authorized":"Agent authorization missing"}</dd></div></>}
         </dl>
         {!policy&&<p>Live vault policy is unavailable.</p>}
-        <p>Application price ceiling {units(setup.maxPriceBase)} QUSDC. Gas ceiling {formatBase(setup.maxGasWei,18)} QIE.</p>
+        <p>Application price ceiling {units(setup.maxPriceBase)} QUSDC. Gas ceiling {formatGas(setup.maxGasWei)} QIE.</p>
         <details><summary>Technical policy units</summary><p>Gas balance {policy?.agentGasWei??"unavailable"} wei. Gas ceiling {setup.maxGasWei} wei. Task ceiling {setup.budgetBase} base units.</p></details>
         <ul className="space-y-3">{setup.services.map(s=><li key={s.id} className="break-words border-t pt-2"><strong>{s.id}</strong><br/>{s.description}<br/>{units(s.priceBase)} QUSDC</li>)}</ul>
       </aside>

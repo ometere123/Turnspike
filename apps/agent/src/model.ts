@@ -67,5 +67,5 @@ export async function budgetedTurn(state: State, run: string, model: ModelId, in
   if (!knownModel) throw new Error("unexpected_model");
   const amount = cost(model, usedInput, output); // output already includes reasoning. Cached input charged conservatively at full price.
   if (reservation) state.reconcile(reservation, amount, turn.usage);
-  return { ...turn, estimatedMicroUsd: live ? amount : 0, ...(usedInput > upper || output > state.policy.output ? { exceeded: true } : {}) };
+  return { ...turn, inputUpperBound:upper, estimatedMicroUsd: live ? amount : 0, ...(usedInput > upper || output > state.policy.output ? { exceeded: true } : {}) };
 }

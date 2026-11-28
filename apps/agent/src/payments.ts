@@ -115,6 +115,9 @@ export function paymentRuntime(raw: unknown, key: string, state: State, journal:
             quote.priceBase !== BigInt(p.amount) || quote.priceBase > BigInt(config.maxPriceBase)) return false;
         if (p.requestId && p.requestId !== quote.requestId) return false;
         if (!["held","uncertain"].includes(p.status)) return false;
+        // The SDK calls approve only after its live chain, wallet, merchant, cap and gas preflight.
+        event("policy_checked",{service:svc.id,source:"sdk_preflight",eligible:true});
+        event("quote_received",{service:svc.id,merchant:quote.merchant,resource:quote.resourceId,priceBase:p.amount,expiresAt:quote.expiresAt});
         state.payment(p.key,"held",quote.requestId);
         event("purchase_authorized",{ key:p.key, requestId:quote.requestId, amountBase:p.amount });
         authorized = { quote, signal };
@@ -193,7 +196,9 @@ export function paymentRuntime(raw: unknown, key: string, state: State, journal:
         const purchases = state.purchases(run);
         const result = { ...policy, taskRemainingBase:state.run(run)!.budget-purchases.reduce((sum,p)=>sum+p.amount,0) };
         event("policy_checked",result);
-        return result;
+        const {balanceBase,perCallCapBase,remainingUtcDayBase,paused,agentAuthorized}=result;
+        return {balanceBase,perCallCapBase,remainingUtcDayBase,paused,agentAuthorized,taskRemainingBase:result.taskRemainingBase,
+          unavailableServices:result.merchants.filter(x=>!x.allowed).map(x=>x.service)};
       }
       if ("key" in input) {
         const p = owned(input.key);
@@ -205,7 +210,12 @@ export function paymentRuntime(raw: unknown, key: string, state: State, journal:
       if (!("service" in input)) throw new Error("invalid_tool");
       const svc = service(input.service);
       if (!available(svc)) throw new Error("service_unavailable");
-      if (name === "inspect_service") return inspect(svc);
+      if (name === "inspect_service") {
+        const info=inspect(svc);
+        return {id:svc.id, priceBase:svc.priceBase, input:svc.kind==="activity"?"wallet address; blocks 100–50000 (default 1000)":info.input,
+          output:svc.kind==="activity"?"QUSDC inflow, outflow, net and transfer counts at a fixed block snapshot":("output" in info?info.output:undefined),
+          source:info.source};
+      }
       if (name !== "get_service_quote" && name !== "purchase_service") throw new Error("invalid_tool");
       const url = resource(svc,schema.purchase_service.parse(input));
       if (name === "get_service_quote") {

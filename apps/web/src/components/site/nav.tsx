@@ -38,7 +38,7 @@ export function SiteNav() {
   }, [open]);
 
   return (
-    <header className={cn("relative z-40 border-b lg:sticky lg:top-0 bg-background transition-[border-color] duration-200", scrolled ? "border-border" : "border-transparent")}>
+    <header className={cn("relative z-40 border-b bg-background transition-[border-color] duration-200", scrolled ? "border-border" : "border-transparent")}>
       <div className="container flex h-16 items-center justify-between">
         <Logo />
         <nav aria-label="Primary" className="hidden items-center gap-1 lg:flex">

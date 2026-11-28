@@ -73,3 +73,7 @@ For rollback, turn off the execution switch, preserve SQLite and journal data, a
 ## Phase 05
 
 Register merchants through a separate authenticated onboarding workflow. Validate merchant identity and ownership of the configured endpoint before approving an origin, resource ID, price and output schema for the trusted registry. The existing SDK and vault enforce payment. Workspace discovery can list approved merchant records through the same registry interface. Private grants, run events and proofs stay outside the public merchant catalog.
+
+## Phase 05B browser verification
+
+The local workspace retains verified settlement and delivery evidence and requires no terminal summary command in the stabilized offline workflow. See [Phase 05B](HACKATHON_PHASE_05B.md) for the latest browser test and accounting.
