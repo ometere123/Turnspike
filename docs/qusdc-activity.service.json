@@ -1,0 +1,815 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Turnspike QUSDC Activity Intelligence",
+    "version": "1.0.0"
+  },
+  "servers": [
+    {
+      "url": "https://turnspike-qie.fly.dev",
+      "description": "Future deployment target. Phase 02 has not been deployed."
+    }
+  ],
+  "paths": {
+    "/v1/qusdc-activity/{address}": {
+      "get": {
+        "operationId": "turnspike_qusdc_activity",
+        "summary": "Read QUSDC wallet flows and counterparties over a recent QIE block window",
+        "description": "Transfer-event intelligence for one non-zero address. No identity, transaction intent, risk classification or full-accounting claims.",
+        "parameters": [
+          {
+            "name": "address",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^0x[0-9a-fA-F]{40}$",
+              "not": {
+                "const": "0x0000000000000000000000000000000000000000"
+              }
+            },
+            "example": "0xdf39979eb94630a7031f4562181d3622ea091d53"
+          },
+          {
+            "name": "blocks",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 100,
+              "maximum": 50000,
+              "default": 20000
+            },
+            "example": 20000,
+            "description": "One decimal integer. Bounds are inclusive."
+          },
+          {
+            "name": "X-Payment",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Redemption only. Base64 JSON {requestId, txHash, sig}. Use the SDK."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Complete for the queried RPC window, or the stored byte-equivalent response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Report"
+                },
+                "examples": {
+                  "readOnlyMainnet": {
+                    "summary": "Captured from the report implementation using mainnet RPC, without a purchase",
+                    "value": {
+                      "schemaVersion": "1.0.0",
+                      "address": "0xdf39979eb94630a7031f4562181d3622ea091d53",
+                      "chainId": 1990,
+                      "token": "0x3F43DA82eC9A4f5285F10FaF1F26EcA7319E5DA5",
+                      "decimals": 6,
+                      "fromBlock": 12213336,
+                      "toBlock": 12233335,
+                      "generatedAt": "2026-11-28T11:57:44.661Z",
+                      "incoming": {
+                        "count": 1,
+                        "totalBase": "150000000"
+                      },
+                      "outgoing": {
+                        "count": 1,
+                        "totalBase": "150006618"
+                      },
+                      "netBase": "-6618",
+                      "mint": {
+                        "count": 1,
+                        "totalBase": "150000000"
+                      },
+                      "burn": {
+                        "count": 0,
+                        "totalBase": "0"
+                      },
+                      "selfTransfers": {
+                        "count": 0,
+                        "totalBase": "0"
+                      },
+                      "transferEventCount": 2,
+                      "distinctTransactionCount": 2,
+                      "uniqueCounterparties": 1,
+                      "topCounterparties": [
+                        {
+                          "address": "0x73a3ccf7da7e473ed2e9994ae764f0e30f4e4dfe",
+                          "inBase": "0",
+                          "outBase": "150006618",
+                          "transfers": 1
+                        }
+                      ],
+                      "largestIncomingCounterparties": [],
+                      "largestOutgoingCounterparties": [
+                        {
+                          "address": "0x73a3ccf7da7e473ed2e9994ae764f0e30f4e4dfe",
+                          "amountBase": "150006618"
+                        }
+                      ],
+                      "counterpartyConcentration": {
+                        "incoming": {
+                          "totalBase": "0",
+                          "top1Bps": null,
+                          "top5Bps": null
+                        },
+                        "outgoing": {
+                          "totalBase": "150006618",
+                          "top1Bps": 10000,
+                          "top5Bps": 10000
+                        }
+                      },
+                      "firstActivityBlock": 12232524,
+                      "lastActivityBlock": 12232532,
+                      "transactionReferences": [
+                        {
+                          "hash": "0xbe94b2b3a84b2a782ee3e3309e0fe05b8540ddc10ea1bbc57a75f34378337725",
+                          "blockNumber": 12232532
+                        },
+                        {
+                          "hash": "0x37fb10aef6c7893c2f003a6dd0e535421094c94c89ec5b1f2bf61a3274c35482",
+                          "blockNumber": 12232524
+                        }
+                      ],
+                      "transactionReferencesTruncated": false,
+                      "source": "QIE RPC Transfer logs (live)",
+                      "provenance": {
+                        "method": "eth_getLogs",
+                        "event": "Transfer(address,address,uint256)",
+                        "snapshotBlockHash": "0xeadaa825137a6f4622168529ae3f91e1e27a30adb2fd933379408b071a69e78f",
+                        "snapshotBlockTimestamp": 1795867061
+                      },
+                      "completeness": {
+                        "status": "complete_for_rpc_query",
+                        "independentlyVerified": false
+                      },
+                      "coverage": {
+                        "requestedBlocks": 20000,
+                        "scannedBlocks": 20000,
+                        "chunkBlocks": 5000,
+                        "limitations": [
+                          "Inclusive block window, as returned by one RPC",
+                          "Latest snapshot may reorganize",
+                          "Transfer logs only; no accounting or balance reconciliation"
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Payment or delivery pending. Retry proof after retryAfter.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOrPending"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request: invalid_address or blocks_out_of_range.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOrPending"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Unpaid request: signed challenge. Invalid proof or late payment: payment_required with reason.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentRequired"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Proof is bound to a different resource.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOrPending"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOrPending"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A different transaction already backs this request or the transaction was already redeemed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOrPending"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOrPending"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected internal failure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOrPending"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Temporarily unavailable or report exceeds safety limits. No successful delivery. May be generated before quote or after settlement.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOrPending"
+                }
+              }
+            }
+          }
+        },
+        "x-turnspike": {
+          "serviceId": "turnspike.qusdc-activity.v1",
+          "method": "GET",
+          "protocol": "turnspike/1",
+          "merchantSource": "/v1/config",
+          "configurationFields": [
+            "chainId",
+            "contract",
+            "token",
+            "merchant",
+            "priceActivityBase",
+            "confirmations"
+          ],
+          "priceBaseDefault": "2000",
+          "tokenDecimals": 6,
+          "mainnetReference": {
+            "chainId": 1990,
+            "token": "0x3F43DA82eC9A4f5285F10FaF1F26EcA7319E5DA5",
+            "merchant": "0xceeFC1Cf07984D823Db90FaC317069F8BDCDB761",
+            "contract": "0xa2f2e042861a593cc582c6d2d43a24457dcf5d9c"
+          },
+          "deploymentStatus": "Phase 02 is local. The production base URL is a reference for a future approved deployment.",
+          "exampleRequest": "GET /v1/qusdc-activity/0xdf39979eb94630a7031f4562181d3622ea091d53?blocks=20000",
+          "toolInputSchema": {
+            "type": "object",
+            "properties": {
+              "address": {
+                "type": "string",
+                "pattern": "^0x[0-9a-fA-F]{40}$",
+                "not": {
+                  "const": "0x0000000000000000000000000000000000000000"
+                }
+              },
+              "blocks": {
+                "type": "integer",
+                "minimum": 100,
+                "maximum": 50000,
+                "default": 20000
+              }
+            },
+            "required": [
+              "address"
+            ],
+            "additionalProperties": false
+          },
+          "toolOutputSchema": {
+            "$ref": "#/components/schemas/Report"
+          },
+          "limits": {
+            "chunkBlocks": 5000,
+            "maxUniqueEvents": 10000,
+            "rejectAtSingleResultCount": 10000,
+            "maxRpcResponseBytes": 4194304,
+            "maxTransactionReferences": 25,
+            "rpcTimeoutMsDefault": 4000,
+            "reportDeadlineMsDefault": 25000,
+            "expressConcurrentReportsDefault": 4
+          },
+          "errors": {
+            "invalid_address": "Invalid or zero wallet address.",
+            "blocks_out_of_range": "Invalid, repeated or out-of-range blocks parameter.",
+            "rpc_unavailable": "RPC failed, disagreed with the snapshot or returned invalid data.",
+            "report_busy": "Express report concurrency is exhausted.",
+            "report_limit_exceeded": "No complete report within the work limits. Escalate persistent failures with the original payment reference.",
+            "storage_unavailable": "Ledger unavailable. Preserve the purchase and retry.",
+            "payment_unrecorded": "On-chain payment exists without a matching challenge in the ledger. Escalate to the operator."
+          },
+          "recovery": {
+            "sdk": "TurnspikeClient",
+            "journal": "FileJournal or equivalent durable journal",
+            "buy": "fetch(url, {}, { idempotencyKey })",
+            "retry": "resume(idempotencyKey)",
+            "when": "Pending, paid without delivery, or uncertain outcome. Keep the exact URL and journal.",
+            "operator": "For persistent report_limit_exceeded or a missing challenge, escalate request ID and transaction hash. Keep the proof signature private.",
+            "payments": "Never start a replacement payment for an unresolved purchase. No automatic refund."
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Flow": {
+        "type": "object",
+        "required": [
+          "count",
+          "totalBase"
+        ],
+        "properties": {
+          "count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "totalBase": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]*)$"
+          }
+        }
+      },
+      "Concentration": {
+        "type": "object",
+        "required": [
+          "totalBase",
+          "top1Bps",
+          "top5Bps"
+        ],
+        "properties": {
+          "totalBase": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]*)$"
+          },
+          "top1Bps": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "top5Bps": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 10000
+          }
+        }
+      },
+      "Report": {
+        "type": "object",
+        "required": [
+          "schemaVersion",
+          "address",
+          "chainId",
+          "token",
+          "decimals",
+          "fromBlock",
+          "toBlock",
+          "generatedAt",
+          "incoming",
+          "outgoing",
+          "netBase",
+          "mint",
+          "burn",
+          "selfTransfers",
+          "transferEventCount",
+          "distinctTransactionCount",
+          "uniqueCounterparties",
+          "topCounterparties",
+          "largestIncomingCounterparties",
+          "largestOutgoingCounterparties",
+          "counterpartyConcentration",
+          "firstActivityBlock",
+          "lastActivityBlock",
+          "transactionReferences",
+          "transactionReferencesTruncated",
+          "source",
+          "provenance",
+          "completeness",
+          "coverage"
+        ],
+        "properties": {
+          "schemaVersion": {
+            "const": "1.0.0"
+          },
+          "address": {
+            "type": "string",
+            "pattern": "^0x[0-9a-fA-F]{40}$",
+            "not": {
+              "const": "0x0000000000000000000000000000000000000000"
+            }
+          },
+          "chainId": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "token": {
+            "type": "string",
+            "pattern": "^0x[0-9a-fA-F]{40}$",
+            "not": {
+              "const": "0x0000000000000000000000000000000000000000"
+            }
+          },
+          "decimals": {
+            "const": 6
+          },
+          "fromBlock": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "toBlock": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "generatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "incoming": {
+            "$ref": "#/components/schemas/Flow"
+          },
+          "outgoing": {
+            "$ref": "#/components/schemas/Flow"
+          },
+          "netBase": {
+            "type": "string",
+            "pattern": "^(0|-?[1-9][0-9]*)$"
+          },
+          "mint": {
+            "$ref": "#/components/schemas/Flow"
+          },
+          "burn": {
+            "$ref": "#/components/schemas/Flow"
+          },
+          "selfTransfers": {
+            "$ref": "#/components/schemas/Flow"
+          },
+          "transferEventCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "distinctTransactionCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "uniqueCounterparties": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "topCounterparties": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "address",
+                "inBase",
+                "outBase",
+                "transfers"
+              ],
+              "properties": {
+                "address": {
+                  "type": "string",
+                  "pattern": "^0x[0-9a-fA-F]{40}$",
+                  "not": {
+                    "const": "0x0000000000000000000000000000000000000000"
+                  }
+                },
+                "inBase": {
+                  "type": "string",
+                  "pattern": "^(0|[1-9][0-9]*)$"
+                },
+                "outBase": {
+                  "type": "string",
+                  "pattern": "^(0|[1-9][0-9]*)$"
+                },
+                "transfers": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "maxItems": 10
+          },
+          "largestIncomingCounterparties": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "address",
+                "amountBase"
+              ],
+              "properties": {
+                "address": {
+                  "type": "string",
+                  "pattern": "^0x[0-9a-fA-F]{40}$",
+                  "not": {
+                    "const": "0x0000000000000000000000000000000000000000"
+                  }
+                },
+                "amountBase": {
+                  "type": "string",
+                  "pattern": "^(0|[1-9][0-9]*)$"
+                }
+              }
+            },
+            "maxItems": 10
+          },
+          "largestOutgoingCounterparties": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "address",
+                "amountBase"
+              ],
+              "properties": {
+                "address": {
+                  "type": "string",
+                  "pattern": "^0x[0-9a-fA-F]{40}$",
+                  "not": {
+                    "const": "0x0000000000000000000000000000000000000000"
+                  }
+                },
+                "amountBase": {
+                  "type": "string",
+                  "pattern": "^(0|[1-9][0-9]*)$"
+                }
+              }
+            },
+            "maxItems": 10
+          },
+          "counterpartyConcentration": {
+            "type": "object",
+            "required": [
+              "incoming",
+              "outgoing"
+            ],
+            "properties": {
+              "incoming": {
+                "$ref": "#/components/schemas/Concentration"
+              },
+              "outgoing": {
+                "$ref": "#/components/schemas/Concentration"
+              }
+            }
+          },
+          "firstActivityBlock": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "lastActivityBlock": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "transactionReferences": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "hash",
+                "blockNumber"
+              ],
+              "properties": {
+                "hash": {
+                  "type": "string",
+                  "pattern": "^0x[0-9a-fA-F]{64}$"
+                },
+                "blockNumber": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "maxItems": 25
+          },
+          "transactionReferencesTruncated": {
+            "type": "boolean"
+          },
+          "source": {
+            "type": "string"
+          },
+          "provenance": {
+            "type": "object",
+            "required": [
+              "method",
+              "event",
+              "snapshotBlockHash",
+              "snapshotBlockTimestamp"
+            ],
+            "properties": {
+              "method": {
+                "const": "eth_getLogs"
+              },
+              "event": {
+                "const": "Transfer(address,address,uint256)"
+              },
+              "snapshotBlockHash": {
+                "type": "string",
+                "pattern": "^0x[0-9a-fA-F]{64}$"
+              },
+              "snapshotBlockTimestamp": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          },
+          "completeness": {
+            "type": "object",
+            "required": [
+              "status",
+              "independentlyVerified"
+            ],
+            "properties": {
+              "status": {
+                "const": "complete_for_rpc_query"
+              },
+              "independentlyVerified": {
+                "const": false
+              }
+            }
+          },
+          "coverage": {
+            "type": "object",
+            "required": [
+              "requestedBlocks",
+              "scannedBlocks",
+              "chunkBlocks",
+              "limitations"
+            ],
+            "properties": {
+              "requestedBlocks": {
+                "type": "integer",
+                "minimum": 100,
+                "maximum": 50000,
+                "default": 20000
+              },
+              "scannedBlocks": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "chunkBlocks": {
+                "const": 5000
+              },
+              "limitations": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "ErrorOrPending": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "why": {
+            "type": "string"
+          },
+          "retryAfter": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "PaymentRequired": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/Challenge"
+          },
+          {
+            "type": "object",
+            "required": [
+              "error",
+              "reason"
+            ],
+            "properties": {
+              "error": {
+                "const": "payment_required"
+              },
+              "reason": {
+                "type": "string"
+              }
+            }
+          }
+        ]
+      },
+      "Challenge": {
+        "type": "object",
+        "properties": {
+          "protocol": {
+            "const": "turnspike/1"
+          },
+          "requestId": {
+            "type": "string",
+            "pattern": "^0x[0-9a-fA-F]{64}$"
+          },
+          "merchant": {
+            "type": "string",
+            "pattern": "^0x[0-9a-fA-F]{40}$",
+            "not": {
+              "const": "0x0000000000000000000000000000000000000000"
+            }
+          },
+          "token": {
+            "type": "string",
+            "pattern": "^0x[0-9a-fA-F]{40}$",
+            "not": {
+              "const": "0x0000000000000000000000000000000000000000"
+            }
+          },
+          "contract": {
+            "type": "string",
+            "pattern": "^0x[0-9a-fA-F]{40}$",
+            "not": {
+              "const": "0x0000000000000000000000000000000000000000"
+            }
+          },
+          "chainId": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "resourceId": {
+            "type": "string"
+          },
+          "priceBase": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]*)$"
+          },
+          "expiresAt": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "paymentDeadline": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "sig": {
+            "type": "string"
+          },
+          "error": {
+            "const": "payment_required"
+          }
+        },
+        "required": [
+          "protocol",
+          "requestId",
+          "merchant",
+          "token",
+          "contract",
+          "chainId",
+          "resourceId",
+          "priceBase",
+          "expiresAt",
+          "sig",
+          "error",
+          "paymentDeadline"
+        ]
+      }
+    }
+  }
+}

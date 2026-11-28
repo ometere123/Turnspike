@@ -1,3 +1,4 @@
+import { DataUnavailable, ReportLimit } from "../../gateway/src/data-rpc";
 import { computeRequestId, newNonce, sameSecret, sha256, sign, verifySig, type ChallengeFields } from "./challenge";
 import { ChainUnavailable, isUsedOnChain, scanPaid, verifyPayment, withFailover, type ChainConfig } from "./chain";
 import type { ExportRow, Ledger, PaymentRow, Stored } from "./ledger";
@@ -216,10 +217,12 @@ async function deliver(cfg: Settings, ledger: DurableObjectStub<Ledger>, request
     body = new TextEncoder().encode(JSON.stringify(value)).buffer as ArrayBuffer;
     if (body.byteLength > MAX_RESPONSE) throw new Error("response_too_large");
   } catch (e) {
-    const why = e instanceof ChainUnavailable ? "rpc_unavailable" : e instanceof Error ? e.message.slice(0, 80) : "handler_failed";
+    const why = e instanceof ChainUnavailable || e instanceof DataUnavailable ? "rpc_unavailable"
+      : e instanceof ReportLimit ? "report_limit_exceeded" : "handler_failed";
     await store(ledger.release(requestId, token, why)); // paid and not delivered: the same proof can try again
-    log({ evt: "delivery_failed", correlationId, requestId, reason: why });
-    return json({ error: "delivery_failed", reason: e instanceof ChainUnavailable ? "rpc_unavailable" : "handler_failed", retryAfter: RETRY_AFTER }, 503, { "retry-after": String(RETRY_AFTER) });
+    const detail = e instanceof DataUnavailable || e instanceof ReportLimit ? e.message : undefined;
+    log({ evt: "delivery_failed", correlationId, requestId, reason: why, detail });
+    return json({ error: "delivery_failed", reason: why, retryAfter: RETRY_AFTER }, 503, { "retry-after": String(RETRY_AFTER) });
   }
   const s: Stored = { status: 200, type: "application/json; charset=utf-8", headers: { "cache-control": "private, no-store" }, body };
   if (!(await store(ledger.complete(requestId, token, s)))) {

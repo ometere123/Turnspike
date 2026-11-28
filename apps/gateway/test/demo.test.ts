@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
 import { spawn, spawnSync, ChildProcess } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdtempSync, readFileSync } from "node:fs";
@@ -8,6 +8,7 @@ import type { Server } from "node:http";
 import { ContractFactory, HDNodeWallet, JsonRpcProvider, NonceManager, ethers } from "ethers";
 import { createGateway, loadEnv } from "../src/server";
 import { DemoAgent } from "../src/agent";
+import { FileJournal, TurnspikeClient } from "../../../packages/client/src";
 
 // Local Hardhat chain with the real TurnpikeAllowance. MockERC20 is the labelled test double for the token (local chain only).
 // The mnemonic is the public Hardhat test phrase; its keys hold no real value.
@@ -141,6 +142,14 @@ describe("public demo guard", () => {
 });
 
 describe("second paid endpoint: /v1/address/:address", () => {
+  it("withholds activity quotes when neither RPC is ready", async () => {
+    const { base } = await boot({ DEMO_ENABLED: "false", RECONCILE: "false",
+      RPC_URL_1: "http://127.0.0.1:0", RPC_URL_2: "http://127.0.0.1:1" });
+    const response = await fetch(`${base}/v1/qusdc-activity/${ownerAddr}?blocks=100`);
+    expect(response.status).toBe(503);
+    expect(await response.json()).toEqual({ error: "rpc_unavailable" });
+  });
+
   it("delivers live balances, and a proof for one address never unlocks another", async () => {
     const { base } = await boot({ DEMO_ENABLED: "false" });
     const target = w(5).address;
@@ -175,4 +184,75 @@ describe("second paid endpoint: /v1/address/:address", () => {
     const proof = Buffer.from(JSON.stringify(a.lastProof)).toString("base64");
     expect((await fetch(`${base}/v1/qusdc-activity/${ownerAddr}?blocks=2000`, { headers: { "x-payment": proof } })).status).toBe(403);
   });
+
+  it("the SDK recovers a paid activity report after a data outage and never charges again", async () => {
+    const { base, gw } = await boot({ DEMO_ENABLED: "false" });
+    const target = w(7);
+    const targetSigner = new NonceManager(target);
+    await (await token.mint(target.address, 2n ** 80n)).wait();
+    await (await token.connect(targetSigner).getFunction("transfer")(target.address, 20n)).wait();
+    await (await token.connect(targetSigner).getFunction("transfer")(w(8).address, 500n)).wait();
+    const url = `${base}/v1/qusdc-activity/${target.address}?blocks=100`;
+    expect((await fetch(`${url}&blocks=101`)).status).toBe(400);
+    expect((await fetch(`${base}/v1/qusdc-activity/bad?blocks=100`)).status).toBe(400);
+    expect((await fetch(url, { method: "POST" })).status).toBe(405);
+    for (const alias of [url.replace("/v1/", "/V1/"), url.replace("qusdc-activity", "QUSDC-activity"), url.replace("?", "/?")]) {
+      expect((await fetch(alias)).status).toBe(404);
+    }
+    const journal = join(mkdtempSync(join(tmpdir(), "activity-journal-")), "purchases.json");
+    const client = () => new TurnspikeClient({
+      signer: agent, owner: ownerAddr, confirmations: 1, journal: new FileJournal(journal), redeemTimeoutMs: 800,
+      network: { name: "local", chainId: 31337, contract: String(vault.target), token: String(token.target),
+        decimals: 6, rpcUrls: [RPC], explorer: "http://localhost" },
+      policy: { payees: [{ origin: base, merchant }], maxPriceBase: 2000n },
+    });
+    const realFetch = globalThis.fetch;
+    let failedReads = 0, dataOffline = true, quoteObserved = false;
+    const stub = vi.spyOn(globalThis, "fetch").mockImplementation(async (resource, init) => {
+      if (resource === RPC && dataOffline && typeof init?.body === "string" && JSON.parse(init.body).method === "eth_getLogs") {
+        failedReads++;
+        throw new Error("test data RPC outage");
+      }
+      const response = await realFetch(resource, init);
+      if (resource === url && response.status === 402) {
+        expect(await response.clone().json()).toMatchObject({ protocol: "turnspike/1", merchant, priceBase: "2000" });
+        quoteObserved = true;
+      }
+      return response;
+    });
+    const before = (await vault.account(ownerAddr)).balance;
+    const key = "phase02-local-activity";
+    try {
+      const first = await client().fetch(url, {}, { idempotencyKey: key });
+      expect(first).toMatchObject({ ok: false, paid: true, error: "redeem_timeout" });
+      if (first.ok || !first.payment) throw new Error("expected a paid, undelivered purchase");
+      expect(quoteObserved).toBe(true);
+      expect(failedReads).toBeGreaterThan(0);
+      expect(gw.store.get(first.payment.requestId)?.state).toBe("PAID_CONFIRMED");
+      expect((await provider.getTransactionReceipt(first.payment.txHash))?.status).toBe(1);
+      expect(before - (await vault.account(ownerAddr)).balance).toBe(2000n);
+
+      dataOffline = false;
+      const recovered = await client().resume(key);
+      if (!recovered.ok || recovered.kind !== "paid") throw new Error("original purchase did not recover");
+      expect(recovered.payment.txHash).toBe(first.payment.txHash);
+      const body = await recovered.response.text();
+      expect(JSON.parse(body)).toMatchObject({
+        schemaVersion: "1.0.0", address: target.address, chainId: 31337,
+        incoming: { count: 1, totalBase: String(2n ** 80n) },
+        outgoing: { count: 1, totalBase: "500" },
+        selfTransfers: { count: 1, totalBase: "20" }, transferEventCount: 3,
+        completeness: { status: "complete_for_rpc_query" },
+      });
+      dataOffline = true;
+      const replay = await client().resume(key);
+      if (!replay.ok || replay.kind !== "paid") throw new Error("stored response did not replay");
+      expect(replay.replayed).toBe(true);
+      expect(await replay.response.text()).toBe(body);
+      expect(gw.store.get(first.payment.requestId)?.state).toBe("DELIVERED");
+      expect(before - (await vault.account(ownerAddr)).balance).toBe(2000n);
+    } finally {
+      stub.mockRestore();
+    }
+  }, 30_000);
 });
