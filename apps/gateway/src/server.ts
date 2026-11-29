@@ -1,4 +1,5 @@
 import { existsSync } from "node:fs";
+import { request } from "node:http";
 import express from "express";
 import { z } from "zod";
 import { turnspike, Store } from "../../../packages/middleware/src";
@@ -20,6 +21,7 @@ const envSchema = z.object({
   PAYMENT_CHALLENGES_ENABLED:z.enum(["true","false"]).default("true"),
   PAYMENT_CHALLENGE_HOLD_FILE:z.preprocess(value=>value===""?undefined:value,z.string().min(1).optional()),
   RECONCILE: z.enum(["true", "false"]).default("true"),
+  WORKSPACE_LOOPBACK_PORT: z.coerce.number().int().min(1024).max(65535).optional(),
 });
 export type GatewayEnv = Record<string, string | undefined>;
 
@@ -93,9 +95,11 @@ export function createGateway(raw: GatewayEnv) {
     try { await mw.reconcile(); } catch (e: any) { console.error(JSON.stringify({ evt: "reconcile_failed", code: errorTag(e) })); }
     try { mw.purge(); } catch { /* store closed */ }
   };
-  if (env.RECONCILE !== "false") void housekeeping();
-  const purge = setInterval(() => void housekeeping(), 900_000);
-  purge.unref();
+  const purge = env.RECONCILE === "true" ? setInterval(() => void housekeeping(), 900_000) : undefined;
+  if (purge) {
+    void housekeeping();
+    purge.unref();
+  }
 
   const origins = (env.ALLOWED_ORIGINS ?? "*").split(",").map((o) => o.trim()).filter(Boolean);
   const app = express();
@@ -104,6 +108,33 @@ export function createGateway(raw: GatewayEnv) {
   app.enable("strict routing");
   app.disable("x-powered-by");
   app.set("trust proxy", 1);
+  const workspacePort=env.WORKSPACE_LOOPBACK_PORT;
+  if(workspacePort) app.use((req,res,next)=>{
+    const workspacePath=/^\/v1\/agent\/(?:config|policy|runs(?:\/[a-z0-9-]+(?:\/(?:result|refunds|events|cancel|resume))?)?)$/.test(req.path);
+    const catalogPath=/^\/v1\/catalog(?:\/registrations(?:\/[a-z0-9-]+\/wallet)?)?$/.test(req.path);
+    if((!workspacePath&&!catalogPath)||!["GET","POST","OPTIONS"].includes(req.method))return next();
+    const headers:Record<string,string>={};
+    for(const name of ["authorization","content-type","content-length","origin","access-control-request-method","access-control-request-headers"]){
+      const value=req.get(name);
+      if(value!==undefined)headers[name]=value;
+    }
+    const upstream=request({hostname:"127.0.0.1",port:workspacePort,path:req.originalUrl,method:req.method,headers,timeout:30_000},response=>{
+      res.statusCode=response.statusCode??503;
+      for(const name of ["content-type","cache-control","vary","x-content-type-options","access-control-allow-origin","access-control-allow-headers","access-control-allow-methods"]){
+        const value=response.headers[name];
+        if(value!==undefined)res.setHeader(name,value);
+      }
+      response.on("error",()=>res.destroy());
+      response.pipe(res);
+    });
+    upstream.on("timeout",()=>upstream.destroy(new Error("workspace_timeout")));
+    upstream.on("error",()=>{
+      if(res.headersSent)res.destroy();
+      else res.status(503).set("Cache-Control","no-store").json({error:"workspace_unavailable"});
+    });
+    res.once("close",()=>upstream.destroy());
+    req.pipe(upstream);
+  });
   app.use(express.json({ limit: "10kb" })); // SEC-014 body limit
   app.use((req, res, next) => {
     const o = req.header("origin");
@@ -191,7 +222,8 @@ export function createGateway(raw: GatewayEnv) {
 
 if (require.main === module) {
   if(process.platform!=="win32")process.umask(0o077);
-  const { app } = createGateway(process.env as GatewayEnv);
+  const { app,close } = createGateway(process.env as GatewayEnv);
   const port = Number(process.env.PORT ?? 8080);
-  app.listen(port, () => console.log(`turnspike gateway on :${port}`));
+  const server=app.listen(port, () => console.log(`turnspike gateway on :${port}`));
+  for (const signal of ["SIGTERM","SIGINT"] as const)process.once(signal,()=>server.close(()=>close()));
 }
