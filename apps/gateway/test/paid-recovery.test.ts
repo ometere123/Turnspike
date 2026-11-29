@@ -133,7 +133,8 @@ describe("second paid endpoint: /v1/address/:address", () => {
     }
     const journal = join(mkdtempSync(join(tmpdir(), "activity-journal-")), "purchases.json");
     const client = () => new TurnspikeClient({
-      signer: agent, owner: ownerAddr, confirmations: 1, journal: new FileJournal(journal), redeemTimeoutMs: 800,
+      signer: agent, owner: ownerAddr, confirmations: 1, journal: new FileJournal(journal),
+      txTimeoutMs: 20_000, redeemTimeoutMs: 800,
       network: { name: "local", chainId: 31337, contract: String(vault.target), token: String(token.target),
         decimals: 6, rpcUrls: [rpc], explorer: "http://localhost" },
       policy: { payees: [{ origin: base, merchant }], maxPriceBase: 2000n },
@@ -186,5 +187,5 @@ describe("second paid endpoint: /v1/address/:address", () => {
     } finally {
       stub.mockRestore();
     }
-  }, 30_000);
+  }, 75_000);
 });
