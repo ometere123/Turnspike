@@ -1,5 +1,7 @@
 # Submission video
 
+**Final submission video (29 November 2026): https://youtu.be/b6EA2oymA0o** · 4:24, 1080p, narrated (synthetic voice), captions. It walks through the product and the completed autonomous mainnet purchase of 29 November, labelled on screen as a historical, project-operated run. The 89-second recording below is the earlier evidence video, kept as history.
+
 **`TurnspikeLiveDemo-v2.mp4`**: 89 s, 1600x900, 30 fps, no audio, no captions. SHA-256 `6c58c6ed31f8d87d9cf50490f9a387f88f383c456eb4c3b6cabdbe39ad48b599`. Local path `C:\Users\USER\Desktop\turnspike-rc-qa\TurnspikeLiveDemo-v2.mp4` (not committed; the owner uploads it).
 
 A screen recording of https://turnspike-qie.vercel.app on QIE Mainnet, 24 November 2026, driven by a script in Chromium. Cuts only, no effects. Three takes:
@@ -15,7 +17,7 @@ Because of the takes, the delivered counter is 5, then 6, then 7. Everything sho
 The first cut (77 s, `2a97b642e7096d27...`) ended on a line that M11 made out of date; it is superseded.
 
 ## Earlier videos (history, not submitted)
-An animatic and a trailer were made on 19 November 2026 from still captures and rendered scenes. They are not the submission video. Their records are kept as history: [PROVENANCE.md](PROVENANCE.md) (sources) and [REVIEW.md](REVIEW.md) (render review). The storyboard and narration notes for them are no longer in the repository.
+An animatic and a trailer were made on 19 November 2026 from still captures and rendered scenes. They are not the submission video. Their records are kept as history: [PROVENANCE.md](PROVENANCE.md) (sources). The storyboard and narration notes for them are no longer in the repository.
 
 ## Suggested upload text (owner edits)
 Title: Turnspike: AI agents pay per request, owners set the limits (QIE Hackathon 3.0)
