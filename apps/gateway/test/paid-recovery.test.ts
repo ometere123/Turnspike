@@ -155,8 +155,12 @@ describe("second paid endpoint: /v1/address/:address", () => {
     });
     const before = (await vault.account(ownerAddr)).balance;
     const key = "phase02-local-activity";
+    // Hardhat automines transactions but produces no subsequent blocks while idle.
+    // Give ethers' block-driven receipt listener a new block during confirmation.
+    const miner = setInterval(() => { void provider.send("evm_mine", []).catch(() => {}); }, 250);
     try {
       const first = await client().fetch(url, {}, { idempotencyKey: key });
+      clearInterval(miner);
       expect(first).toMatchObject({ ok: false, paid: true, error: "redeem_timeout" });
       if (first.ok || !first.payment) throw new Error("expected a paid, undelivered purchase");
       expect(quoteObserved).toBe(true);
@@ -185,6 +189,7 @@ describe("second paid endpoint: /v1/address/:address", () => {
       expect(gw.store.get(first.payment.requestId)?.state).toBe("DELIVERED");
       expect(before - (await vault.account(ownerAddr)).balance).toBe(2000n);
     } finally {
+      clearInterval(miner);
       stub.mockRestore();
     }
   }, 75_000);
