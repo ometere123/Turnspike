@@ -94,7 +94,7 @@ export const NOT_YET: string[] = [
   "Chain finality: no reorg was observed over 94 blocks, which does not establish finality.",
   "Who holds QUSDC mint and burn roles.",
   "Mobile wallets and screen readers have not been tried. One browser wallet has run the full owner cycle on mainnet (evidence M11).",
-  "The public demo is protected by quotas, proof of work and a gas floor, but the demo agent holds a small funded key on the gateway; if it runs out of gas the demo pauses until topped up.",
+  "The production canary is closed. Live agent execution requires a separately authorized operator grant and funding.",
   "No external user or merchant has used Turnspike yet. Every mainnet transaction here is from project-operated wallets; the usage counters above show whatever the gateway records.",
   "The npm packages (@turnspike-qie/middleware 0.1.0, client 0.1.1, cli 0.1.1) were installed and run from a clean folder by the project, not yet by an independent developer.",
 ];

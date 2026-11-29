@@ -150,7 +150,7 @@ export function dataForModel(service: Service, data: unknown, config: Config, ur
       return { count:value.count,totalBase:value.totalBase };
     };
     return {
-      address:d.address,fromBlock:d.fromBlock,toBlock:d.toBlock,decimals:d.decimals,
+      address:d.address,fromBlock:d.fromBlock,toBlock:d.toBlock,reportSnapshotBlock:d.toBlock,decimals:d.decimals,
       incoming:flow("incoming"),outgoing:flow("outgoing"),netBase:d.netBase,mint:flow("mint"),burn:flow("burn"),
       selfTransfers:flow("selfTransfers"),distinctTransactionCount:d.distinctTransactionCount,uniqueCounterparties:d.uniqueCounterparties,
       completeness:"complete_for_rpc_query",
@@ -198,7 +198,7 @@ export function inspect(service: Service) {
     ...(service.kind === "activity" ? {
       input:operation.toolInputSchema, agentDefaultBlocks:1000,
       reportSchema:"docs/qusdc-activity.service.json#/components/schemas/Report",
-      modelProjection:{address:"string",fromBlock:"integer",toBlock:"integer",decimals:"integer",netBase:"decimal string",
+      modelProjection:{address:"string",fromBlock:"integer",toBlock:"integer",reportSnapshotBlock:"integer",decimals:"integer",netBase:"decimal string",
         incoming:"Flow",outgoing:"Flow",mint:"Flow",burn:"Flow",selfTransfers:"Flow",Flow:{count:"integer",totalBase:"decimal string"},
         distinctTransactionCount:"integer",uniqueCounterparties:"integer",completeness:"string"},
       source:"QUSDC Transfer logs at a fixed RPC snapshot. RPC-scoped coverage.",

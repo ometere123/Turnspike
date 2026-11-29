@@ -70,7 +70,7 @@ export function Workspace() {
     grant?<Connected key={grant} grant={grant} disconnect={disconnect}/>:
     <form onSubmit={connect} className={panel+" mt-8 max-w-xl"}>
       <h2 className="h-card">Connect to the workspace</h2>
-      <p className="my-3 text-sm text-muted-foreground">Enter an access grant issued by the operator. A connected wallet alone cannot authorize agent execution.</p>
+      <p className="my-3 text-sm text-muted-foreground">Enter an access grant issued by the operator. A connected wallet alone cannot authorize agent execution. <Link className="underline" href="/evidence#autonomous-mainnet">Inspect the completed mainnet purchase without a grant.</Link></p>
       <label className="block text-sm" htmlFor="workspace-grant">Workspace access grant</label>
       <input id="workspace-grant" className={input+" mt-2"} type="password" autoComplete="off" required value={entry} onChange={e=>setEntry(e.target.value)} />
       <Button className="mt-4" type="submit">Connect</Button>
@@ -300,6 +300,7 @@ function FinancialReport({evidence}:{evidence:Record<string,unknown>}) {
   const data=evidence.data as {decimals:number;incoming:{totalBase:string};outgoing:{totalBase:string};netBase:string;
     mint:{totalBase:string};burn:{totalBase:string};fromBlock:number;toBlock:number;uniqueCounterparties:number;distinctTransactionCount:number};
   const provenance=evidence.provenance as {snapshotBlockHash:string;transferEventCount?:number;topCounterparties?:{address:string}[]};
+  const settlement=evidence.settlement as {blockNumber?:number}|undefined;
   const amount=(value:string)=>units(value,data.decimals)+" QUSDC";
   return <div className="mt-3 rounded border p-3 text-sm">
     <dl className="grid gap-3 sm:grid-cols-3">
@@ -308,6 +309,7 @@ function FinancialReport({evidence}:{evidence:Record<string,unknown>}) {
         ["Minted to wallet",amount(data.mint.totalBase)],["Burned from wallet",amount(data.burn.totalBase)],
         ["Transfer events",provenance?.transferEventCount??"Unavailable in this record"],["Transactions",data.distinctTransactionCount],
         ["Unique counterparties",data.uniqueCounterparties],["Block coverage",data.fromBlock+"–"+data.toBlock],
+        ["Report snapshot block",data.toBlock],["Settlement block",settlement?.blockNumber??"Unavailable in this record"],
       ].map(([label,value])=><div key={label}><dt>{label}</dt><dd className="font-mono">{value}</dd></div>)}
     </dl>
     {!!provenance?.topCounterparties?.length&&<p className="mt-3 break-all">Top counterparties {provenance.topCounterparties.map(peer=>peer.address).join(", ")}</p>}

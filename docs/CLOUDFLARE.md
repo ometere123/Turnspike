@@ -7,7 +7,7 @@
 | Staging | https://turnspike-gateway-staging.delealufejoel.workers.dev | off, no secrets set |
 | Production, deployed 24 November 2026 from `ab965a8` | https://turnspike-gateway.delealufejoel.workers.dev | **off**, no secrets set. The site does not use it |
 
-**Owner's decision, 24 November 2026:** the live site stays on Fly. Cloudflare stays behind it as a standby with payments off. If Fly stops, follow the cutover below.
+**Release decision, 29 November 2026:** Fly is the financial system of record. The website does not use the Cloudflare gateway as an automatic fallback. Keep Worker payments disabled. If Fly is unavailable, show read-only evidence while the operator recovers the authoritative ledger. The historical migration notes below do not authorize cutover. See [Phase 09B](HACKATHON_PHASE_09B.md) for the current limits.
 
 ## Why it is safe
 - Every record is in the Durable Object's SQLite. Nothing authoritative is in memory or KV. State changes are synchronous and transactional, so two requests cannot interleave inside one.

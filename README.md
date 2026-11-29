@@ -1,12 +1,18 @@
 # Turnspike
 
-Autonomous agents pay for APIs per request in QUSDC on QIE Mainnet, while their owners keep spending limits the settlement contract enforces: a per-call cap, a daily cap, a merchant allowlist, pause and revoke. API providers add one middleware; agents use the SDK or the `turnspike` CLI. Built for QIE Hackathon 3.0 (track proposed by the owner: AI + Autonomous Agents; submission drafts in [`docs/submission/`](docs/submission/)).
+Turnspike lets AI agents discover, buy and use paid digital services in QUSDC on QIE Mainnet. Owners keep spending authority in a contract that checks the signer, merchant and spending limits for each payment. Merchants can charge per API response with Express middleware.
 
-**Judging this? Start with [`JUDGE.md`](JUDGE.md): a 60-second tour with links you can check yourself.**
+**[Live product](https://turnspike-qie.vercel.app) · [Judge guide](docs/JUDGE_GUIDE.md) · [Verified autonomous mainnet purchase](https://mainnet.qie.digital/tx/0xef893feaccc976d067dc4352d106d3562a4175701e54a48f45cb6ed79e91efa7)**
+
+In a project-operated production run, GPT-6 Luna chose and bought a 0.002 QUSDC wallet activity report, received delivery and automatically summarized 1,000 blocks. Both pinned RPCs verified the payment. [Mainnet acceptance](docs/HACKATHON_PHASE_10C.md)
+
+- **Owners** fund allowances, configure per-call and UTC-day limits, allow merchants, and pause or revoke agents.
+- **Agents** discover trusted services, check spending authority, validate signed quotes and recover interrupted purchases through the SDK.
+- **Merchants** register services, verify ownership, issue quotes, receive QUSDC and deliver replayable API responses.
 
 Note: the deployed contract is a coverage-instrumented, unoptimised build (9,610 bytes) of the tested source, not the clean 3,570-byte build. Its exact runtime was reproduced and tested in `evidence/M9_deployed_bytecode_verification.md`; that is reproducibility evidence, not an audit. See `docs/OWNER_DECISIONS.md` D2.
 
-Status: mainnet-deployed contract, tested gateway, middleware, SDK and CLI on npm, web console and playground. Unaudited. Not x402-compatible. Not production-ready. No external users yet.
+Live execution requires an operator grant and is currently disabled. Public contract and transaction evidence remain available. This unaudited release uses turnspike/1, a custom HTTP 402 protocol.
 
 ```sh
 npm i @turnspike-qie/middleware   # sellers (0.1.1)
@@ -17,7 +23,7 @@ npx -y @turnspike-qie/mcp         # AI apps, over MCP (0.1.0)
 
 ## Live
 - Web app, owner console, operations center, playground, docs and evidence: https://turnspike-qie.vercel.app (Next.js, `apps/web`). Which commit is live, and whether `/operations` is in it, is recorded in [`docs/RELEASE_CANDIDATE.md`](docs/RELEASE_CANDIDATE.md).
-- Gateway API (Fly.io): https://turnspike-qie.fly.dev (`GET /v1/block-summary` returns a real 402 until paid)
+- Gateway API (Fly.io): https://turnspike-qie.fly.dev. New production quotes are disabled outside explicitly authorized execution.
 
 ## Mainnet deployment (chain 1990)
 - Contract: [`0xa2f2e042861a593cc582c6d2d43a24457dcf5d9c`](https://mainnet.qie.digital/address/0xa2f2e042861a593cc582c6d2d43a24457dcf5d9c#code) (source verified on the explorer)
@@ -54,7 +60,9 @@ On Windows without Visual Studio C++ build tools, add `--ignore-scripts` to `npm
 Saved outputs are in `evidence/`. Environment variables: see `.env.example`. Secrets are never committed.
 
 ## Limitations and trust assumptions
-Unaudited contract (deposit cap 5 QUSDC per account). QUSDC's issuer can mint and burn via a role. Daily limit uses fixed UTC days, so up to 2x the limit can pass across midnight UTC. Gateway is centralised; there is no refund for paid-but-undelivered requests, and a restored backup does not know challenges issued after it was taken (`docs/OPERATIONS.md`). Finality and reorg behaviour on QIE are untested. Reverted calls on QIE were charged exactly half their gas limit in 5 of 5 samples (a hypothesis, see `evidence/M6_gas_and_qusdc.md`). The comparison with SpendGrid and x402 is a draft in `docs/DIFFERENTIATION.md` (source notes in `docs/research/`); the project owner has not yet adopted it. AI assistance and the owner's own contributions are recorded in `docs/HUMAN_REVIEW_LOG.md`.
+The vault is unaudited and capped at 5 QUSDC per account. The token issuer can mint and burn. Daily limits reset at midnight UTC. Gateway delivery depends on durable storage and RPC availability. Merchant-authorized refunds were verified locally, and new production refunds are disabled. Restores require reconciliation before reopening affected operations. [Security notes](docs/08_SECURITY_PRIVACY_AND_TRUST.md) · [Operations](docs/OPERATIONS.md)
+
+Build from the locked dependencies and follow the [hosted deployment checks](docs/HACKATHON_PHASE_10B.md). The [commercial roadmap](docs/COMMERCIAL_ROADMAP.md) starts with QIE analytics providers and independent agent operators. Published npm versions above are distinct from newer source changes.
 
 ## Docs
 Specification and plans are in [`docs/`](docs/).
