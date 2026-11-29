@@ -28,7 +28,7 @@ Applies to `apps/gateway` (hosted at https://turnspike-qie.fly.dev) and to any s
 
 ## Safe maintenance and incidents
 1. Take an online backup (above) and copy it off the machine. Check it: `PRAGMA integrity_check` must print `ok`.
-2. Suspend new browser agent executions using the switch in [Phase 04](HACKATHON_PHASE_04.md). Paid routes keep working.
+2. Suspend new browser agent executions using the workspace execution switch. Paid routes keep working.
 3. Deploy. The process stops with SIGTERM; a handler cut off mid-run keeps its lease and is retried by the next proof after the lease lapses (`TEST-M09`).
 4. Verify: `/healthz`, an unpaid `402` from `/v1/block-summary`, `/v1/stats` not lower than before.
 5. Roll back by redeploying the previous image. Migrations are additive, so the older build reads the newer file.
@@ -61,8 +61,8 @@ Use the protected refund CLI to review failed delivery, verify the merchant-sign
 
 ### Financial restore hold
 
-Use the paired gateway, agent and SDK journal backup and restore workflow in [Phase 08](HACKATHON_PHASE_08.md). Restores default to a financial hold. Preserve known unresolved refunds and verify the loss window before reopening. Keep the refund fence active when new refunds are disabled.
+Use the paired gateway, agent and SDK journal backup and restore workflow. Restores default to a financial hold. Preserve known unresolved refunds and verify the loss window before reopening. Keep the refund fence active when new refunds are disabled.
 
 ### Phase 09 release controls
 
-Use the gateway challenge hold to stop new quotes while keeping paid replay available. Use the workspace execution, purchase and registration switches independently. A revoked-grant-ID marker stops that grant without deleting its evidence. Require two agreeing QIE RPC hosts and at least 12 confirmations in mainnet refund configuration. Keep production refunds and Cloudflare payments disabled pending owner review. See the [deployment manifest](HACKATHON_PHASE_09.md).
+Use the gateway challenge hold to stop new quotes while keeping paid replay available. Use the workspace execution, purchase and registration switches independently. A revoked-grant-ID marker stops that grant without deleting its evidence. Require two agreeing QIE RPC hosts and at least 12 confirmations in mainnet refund configuration. Keep production refunds and Cloudflare payments disabled pending owner review. See the deployment manifest.

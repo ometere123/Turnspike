@@ -11,13 +11,12 @@ Turnspike lets AI agents pay per request for APIs in QUSDC on QIE Mainnet, insid
 | npm | `@turnspike-qie/middleware` 0.1.1, `client` 0.1.1, `cli` 0.1.1, `mcp` 0.1.0 |
 
 ## Read in this order
-1. **What it does and how it works:** [../../README.md](../../README.md), [../PROTOCOL.md](../PROTOCOL.md), [../05_SYSTEM_ARCHITECTURE.md](../05_SYSTEM_ARCHITECTURE.md)
+1. **What it does and how it works:** [../../README.md](../../README.md), [../PROTOCOL.md](../PROTOCOL.md)
 2. **How to use it:** [../DEVELOPER_ONBOARDING.md](../DEVELOPER_ONBOARDING.md), and https://turnspike-qie.vercel.app/developers
 3. **Mainnet evidence:** [../../evidence/](../../evidence/), notably [M10, a live purchase](../../evidence/M10_live_purchase_2026-11-24.md), [M11, an owner cycle](../../evidence/M11_owner_cycle_2026-11-24.md) and [M9, deployed bytecode verification](../../evidence/M9_deployed_bytecode_verification.md)
-4. **Security and limits:** [../08_SECURITY_PRIVACY_AND_TRUST.md](../08_SECURITY_PRIVACY_AND_TRUST.md), [../CODEBASE_REVIEW.md](../CODEBASE_REVIEW.md), [../RELEASE_QA.md](../RELEASE_QA.md)
-5. **Demo and presentation:** [video/README.md](video/README.md) (the submission video, 24 November 2026), [presentation/](presentation/) (slides, PDF and PowerPoint)
-6. **Submission text:** [APPLICATION.md](APPLICATION.md)
-7. **How it was built:** [../DIFFERENTIATION.md](../DIFFERENTIATION.md), [../CHANGELOG.md](../CHANGELOG.md) and the commit history
+4. **Security and limits:** [../08_SECURITY_PRIVACY_AND_TRUST.md](../08_SECURITY_PRIVACY_AND_TRUST.md), [../RELEASE_QA.md](../RELEASE_QA.md)
+5. **Demo and presentation:** [video/README.md](video/README.md) (the final demo video: https://youtu.be/b6EA2oymA0o), [presentation/](presentation/) (slides, PDF and PowerPoint)
+6. **How it was built:** [../CHANGELOG.md](../CHANGELOG.md) and the commit history
 
 ## Known limits, stated plainly
 - The contract is unaudited. Use small amounts.
