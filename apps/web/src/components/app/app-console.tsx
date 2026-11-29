@@ -69,7 +69,9 @@ export function AppConsole() {
 
   // Forms belong to the connected account: switching wallets must not carry one owner's values into another's.
   useEffect(() => {
-    setAmount(""); setAgent(""); setPerCall(""); setDaily(""); setMerchant(config.merchant); setTouched(false); setErrs({});
+    setAmount(""); setAgent(""); setPerCall(""); setDaily("");
+    const candidate=new URLSearchParams(window.location.search).get("merchant");
+    setMerchant(candidate&&isHexAddress(candidate)?candidate:config.merchant); setTouched(false); setErrs({});
   }, [w.address]);
 
   // Prefill the policy form once with the current on-chain values.
@@ -164,7 +166,7 @@ export function AppConsole() {
           <h1 className="h-section">Your gate</h1>
           <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
             <span className="inline-flex items-center gap-1">Owner <Address value={w.address} /></span>
-            {w.wrongNetwork ? <Badge tone="danger">Wrong network</Badge> : <Badge tone="accent">QIE Mainnet</Badge>}
+            {w.wrongNetwork ? <Badge tone="danger">Wrong network</Badge> : <Badge tone="accent">{/^https?:\/\/(?:127\.0\.0\.1|localhost)(?=[:/]|$)/.test(config.rpcUrls[0])?"Local test network":config.chainName}</Badge>}
           </p>
         </div>
         <Button variant="secondary" onClick={refresh} loading={loading && !!snap}>
@@ -250,7 +252,7 @@ export function AppConsole() {
             {!history ? (
               <div className="mt-2 space-y-2" aria-hidden><Skeleton className="h-10 w-full rounded-md" /></div>
             ) : allowed.length === 0 ? (
-              <p className="mt-2 rounded-md border border-dashed p-4 text-sm text-muted-foreground">No merchants yet. Allow the demo merchant (<span className="font-mono">{config.merchant.slice(0, 8)}…</span>, already in the field above) so the demo agent can pay.</p>
+              <p className="mt-2 rounded-md border border-dashed p-4 text-sm text-muted-foreground">No merchants yet. Allow an authorized service merchant (<span className="font-mono">{config.merchant.slice(0, 8)}…</span>, already in the field above) so your authorized signer can pay.</p>
             ) : (
               <ul className="mt-2 divide-y rounded-md border">{allowed.map(([m]) => <li key={m} className="flex min-h-10 items-center justify-between gap-2 px-3 py-1.5 text-sm"><Address value={m} /><span className="text-success">Allowed</span></li>)}</ul>
             )}

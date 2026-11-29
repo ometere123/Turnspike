@@ -7,7 +7,7 @@
 | Staging | https://turnspike-gateway-staging.delealufejoel.workers.dev | off, no secrets set |
 | Production, deployed 24 November 2026 from `ab965a8` | https://turnspike-gateway.delealufejoel.workers.dev | **off**, no secrets set. The site does not use it |
 
-**Owner's decision, 24 November 2026:** the live site stays on Fly. Cloudflare stays behind it as a standby with payments off. If Fly stops, follow the cutover below.
+**Release decision, 29 November 2026:** Fly is the financial system of record. The website does not use the Cloudflare gateway as an automatic fallback. Keep Worker payments disabled. If Fly is unavailable, show read-only evidence while the operator recovers the authoritative ledger. The historical migration notes below do not authorize cutover. See [Phase 09B](HACKATHON_PHASE_09B.md) for the current limits.
 
 ## Why it is safe
 - Every record is in the Durable Object's SQLite. Nothing authoritative is in memory or KV. State changes are synchronous and transactional, so two requests cannot interleave inside one.
@@ -58,3 +58,9 @@ With the owner's approval the Worker was deployed with payments off, a one-time 
 **Rehearsed.** `test/cutover.test.mjs` runs all of this locally with the real Express gateway and its database: two copies, a payment between them, old proofs, new sales, and the way back. No payment was lost or charged twice. Until 24 November 2026 the second copy would have been refused; the fix runs on staging (version `67d2a2f7`, payments off) and is **not yet in the production Worker**.
 
 **Roll back:** set `NEXT_PUBLIC_GATEWAY_URL` back (or `vercel rollback`), and `PAYMENTS_ENABLED` to `false`. Do not delete the Worker or its migration: that would delete the ledger. `wrangler rollback` returns to the previous Worker code and keeps the data.
+
+## Phase 09B release gate
+
+The historical cutover above predates the authoritative refund fences and restore holds. Keep Worker payments disabled and follow the current preservation and acceptance gates in [Phase 09B](HACKATHON_PHASE_09B.md).
+
+Phase 10A confirmed that the suspension notice applied to a different account. Fly remains authoritative. See [Phase 10A](HACKATHON_PHASE_10A.md) for the fresh backup and staging evidence.

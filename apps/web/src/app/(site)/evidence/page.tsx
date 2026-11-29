@@ -16,9 +16,24 @@ export const metadata: Metadata = {
 export default function EvidencePage() {
   return (
     <>
-      <PageHero eyebrow="Mainnet evidence" title="Everything here can be checked on the explorer."
-        lead="Hashes below come from files saved in the repository's evidence folder. Refused transactions are real reverted transactions, shown because the refusal is the point." />
+      <PageHero eyebrow="Mainnet evidence" title="Verify Turnspike’s mainnet execution"
+        lead="Inspect a completed autonomous purchase, the delivered report, and the transactions behind Turnspike’s payment controls." />
       <div className="container space-y-16 py-14 sm:py-16">
+        <section id="autonomous-mainnet" className="space-y-5">
+          <SectionHeader title="Completed autonomous mainnet purchase" lead="Historical production run · November 29, 2026 · Project-operated owner, signer and merchant." />
+          <div className="space-y-4 rounded-2xl border bg-card p-5 text-sm sm:p-6">
+            <p>GPT-6 Luna selected service discovery, spending-policy inspection, service inspection and purchase. The SDK validated the quote, settled 0.002 QUSDC and retrieved the report. The model then generated its analysis automatically on call five.</p>
+            <ul className="list-disc space-y-2 pl-5">
+              <li><a className="link" href={`${config.explorer}/tx/0xef893feaccc976d067dc4352d106d3562a4175701e54a48f45cb6ed79e91efa7`}>Verify the purchase on QIE Explorer</a> · block 12,255,372 · Paid log 1</li>
+              <li><a className="link" href={`${config.explorer}/tx/0xa92366cc8cef5c3f832c38f85ab415b902850b8b4a7bebbac929ebc97379c24a`}>Verify the owner’s signer authorization</a> · 0.002 QUSDC per call and per UTC day</li>
+              <li><a className="link" href="/mainnet-activity-report.json">Inspect the actual delivered report</a> · blocks 12,254,375–12,255,374 · 1,000 blocks</li>
+            </ul>
+            <h3 className="font-semibold">Automatic analysis</h3>
+            <blockquote className="border-l-2 pl-4">“The report found one outgoing transfer totaling 0.002 QUSDC, no incoming transfers, and net movement of −0.002 QUSDC.”</blockquote>
+            <p>The single outflow was the owner’s vault deposit. The report found no mint, burn or self-transfer activity in the scanned window. The original model response called settlement block 12,255,372 the snapshot. The delivered report and both RPCs establish snapshot block 12,255,374.</p>
+            <p>Accounted model cost was $0.000610. Purchase gas was 0.000101410875 QIE. This evidence is accessible without a grant. Live execution requires a separate operator-issued grant and funding approval.</p>
+          </div>
+        </section>
         <section>
           <SectionHeader title="Deployed contract" />
           <div className="mt-6 rounded-2xl border border-t-2 border-t-foreground bg-card">
@@ -47,7 +62,8 @@ export default function EvidencePage() {
         </section>
 
         <section className="space-y-5">
-          <SectionHeader title="Full demo sequence on mainnet" lead="Allowed, over-cap, replay, revoke, restore and withdraw, driven through the real gateway and middleware." />
+          <p className="mb-4 text-sm">The model-driven workspace uses a separate execution history. The transactions below are historical protocol evidence.</p>
+          <SectionHeader title="Historical scripted verification on mainnet" lead="Allowed, over-cap, replay, revoke, restore and withdraw, driven through the real gateway and middleware." />
           <ReceiptRoll label="Full demo sequence transactions" rows={DEMO_RUN} />
         </section>
 

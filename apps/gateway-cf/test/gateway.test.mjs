@@ -53,27 +53,44 @@ describe("protocol", () => {
   });
 
   it("CF-03 the published client SDK buys from this gateway unchanged: pays once, replays under the same key, refuses a high price", async () => {
+    const reportGateway = await makeGateway(c, [a, b], 8975, { LEASE_SECONDS: "60" }).start();
     const { TurnspikeClient, MemoryJournal } = require(join(root, "packages/client/dist/index.js"));
     const make = (max) => new TurnspikeClient({
-      signer: c.agent, owner: c.ownerAddress, confirmations: 1, journal: new MemoryJournal(),
+      signer: c.agent, owner: c.ownerAddress, confirmations: 1, journal: new MemoryJournal(), redeemTimeoutMs: 5_000,
       network: { name: "local", chainId: CHAIN, contract: c.vault.target, token: c.token.target, decimals: 6, rpcUrls: [c.url], explorer: "http://localhost" },
-      policy: { payees: [{ origin: g.url, merchant: c.merchant }], maxPriceBase: max },
+      policy: { payees: [{ origin: reportGateway.url, merchant: c.merchant }], maxPriceBase: max },
     });
-    const before = await c.balance();
-    const client = make(5000n);
-    const r = await client.fetch(`${g.url}/v1/qusdc-activity/${c.ownerAddress}?blocks=500`, {}, { idempotencyKey: "k" });
-    assert.ok(r.ok && r.kind === "paid", JSON.stringify(r, (_k, v) => (typeof v === "bigint" ? String(v) : v)));
-    assert.ok((await r.response.json()).incoming.count >= 1);
-    const again = await client.fetch(`${g.url}/v1/qusdc-activity/${c.ownerAddress}?blocks=500`, {}, { idempotencyKey: "k" });
-    assert.ok(again.ok && again.replayed);
-    assert.equal(before - (await c.balance()), 2000n);
-    const no = await make(500n).fetch(`${g.url}/v1/block-summary`);
-    assert.equal(no.error, "price_above_max");
+    try {
+      const before = await c.balance();
+      const url = `${reportGateway.url}/v1/qusdc-activity/${c.ownerAddress}?blocks=500`;
+      const client = make(5000n);
+      a.mode = "down";
+      const r = await client.fetch(url, {}, { idempotencyKey: "k" });
+      assert.ok(r.ok && r.kind === "paid", reportGateway.log());
+      const body = await r.response.text();
+      const report = JSON.parse(body);
+      assert.equal(report.schemaVersion, "1.0.0");
+      assert.equal(report.address, c.ownerAddress);
+      assert.equal(report.decimals, 6);
+      assert.equal(report.coverage.requestedBlocks, 500);
+      assert.equal(report.completeness.status, "complete_for_rpc_query");
+      assert.ok(report.mint.count >= 1);
+      assert.ok(b.calls.includes("eth_getLogs"));
+      const again = await client.fetch(url, {}, { idempotencyKey: "k" });
+      assert.ok(again.ok && again.replayed);
+      assert.equal(await again.response.text(), body);
+      assert.equal(before - (await c.balance()), 2000n);
+      const no = await make(500n).fetch(`${reportGateway.url}/v1/block-summary`);
+      assert.equal(no.error, "price_above_max");
+    } finally {
+      reportGateway.close();
+    }
   });
 
   it("CF-04 invalid input is refused before any price; unknown routes and other methods are never charged", async () => {
     assert.equal((await g.get("/v1/address/0x12")).status, 400);
     assert.equal((await g.get(`/v1/qusdc-activity/${c.merchant}?blocks=99999999`)).status, 400);
+    assert.equal((await g.get(`/v1/qusdc-activity/${c.merchant}?blocks=100&blocks=101`)).status, 400);
     assert.equal((await g.get("/v1/nothing")).status, 404);
     assert.equal((await fetch(g.url + "/v1/block-summary", { method: "POST" })).status, 405);
   });

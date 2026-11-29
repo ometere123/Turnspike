@@ -3,7 +3,7 @@
 A complete, runnable example: two paid routes behind `turnspike()` and one free health route.
 
 ```bash
-# 1. build the middleware package (it is not published to npm yet)
+# 1. build this repository version of the middleware package
 cd packages/middleware && npm install && npm run build && cd ../..
 
 # 2. install and build the example
@@ -27,3 +27,6 @@ What a client does next is described in the developer guide: pay with `pay(owner
 Security notes:
 - The `sig` returned in the 402 is the secret half of the proof. Anyone holding `requestId`, `txHash` and `sig` can fetch the stored response, so do not put per-customer private data behind a Turnspike route unless you also authenticate the caller.
 - Handlers should be idempotent. After a crash mid-handler the gateway re-runs it once the delivery lease expires.
+
+
+The JSON 402 challenge and X-Payment proof use Turnspike's turnspike/1 protocol. An unmodified standard x402 client does not perform this vault settlement. Use the Turnspike client SDK for request binding and durable recovery.

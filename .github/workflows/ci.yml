@@ -98,6 +98,7 @@ jobs:
       - run: cd packages/client && npm install && npm run build
       - run: cd apps/web && npm ci
       - run: cd apps/web-e2e && npm ci && npx playwright install --with-deps chromium
+      - run: npm ci --prefix apps/agent
       - run: node apps/web-e2e/run.mjs
       - name: keep traces and screenshots
         if: always()

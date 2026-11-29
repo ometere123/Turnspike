@@ -78,6 +78,8 @@ export interface TurnspikeConfig {
   hmacSecrets: string[]; // [current, ...previous]; each >= 32 bytes
   dbPath: string;
   confirmations?: number; // default 2
+  /** Pause challenge issuance while existing delivery and replay remain available. */
+  challengesEnabled?: (req: Request) => boolean;
   challengeTtlSeconds?: number; // default 300
   /** A payment mined up to this many seconds after the challenge expiry is accepted. Default 60. */
   paymentGraceSeconds?: number;
@@ -196,6 +198,7 @@ export function turnspike(cfg: TurnspikeConfig): TurnspikeMiddleware {
 
       const m = matchRule(cfg.prices, req.path);
       if (!m) return next(); // free route
+      if (store.financialHold()) return fail(res,503,{error:"financial_restore_hold"});
       res.setHeader("x-correlation-id", correlationId);
       const { rule } = m;
       // Invalid input is refused before anything is charged, on both the challenge and the redemption path.
@@ -205,7 +208,10 @@ export function turnspike(cfg: TurnspikeConfig): TurnspikeMiddleware {
       }
       const resourceId = resourceIdFor(req, rule);
       const header = req.header("x-payment");
-      if (!header) return await issueChallenge(req, res, resourceId, rule, correlationId);
+      if (!header) {
+        if(cfg.challengesEnabled?.(req)===false)return fail(res,503,{error:"payment_challenges_disabled"});
+        return await issueChallenge(req,res,resourceId,rule,correlationId);
+      }
 
       // ---- 1. parse and authenticate the proof. Nothing is revealed or changed before every check below passes.
       let proof;
@@ -256,6 +262,8 @@ export function turnspike(cfg: TurnspikeConfig): TurnspikeMiddleware {
       const cur = store.get(requestId)!;
       if (cur.state === "DELIVERED") return replay(res, cur);
       const leaseToken = store.claimDelivery(requestId, lease);
+      if (!leaseToken && store.db.prepare("SELECT 1 FROM refunds WHERE requestId=? AND state NOT IN ('REQUESTED','REJECTED')").get(requestId))
+        return fail(res,409,{status:"pending",why:"refund_blocks_delivery"});
       if (!leaseToken) return fail(res, 202, { status: "pending", why: "delivering", retryAfter });
       emit({ evt: "delivery_started", correlationId, requestId, txHash: cur.txHash });
       deliver(req, res, next, requestId, leaseToken, correlationId);
@@ -270,6 +278,7 @@ export function turnspike(cfg: TurnspikeConfig): TurnspikeMiddleware {
       const reason = await rule.preflight(req);
       if (reason) return fail(res, 503, { error: reason }); // nothing charged, no challenge
     }
+    if(cfg.challengesEnabled?.(req)===false)return fail(res,503,{error:"payment_challenges_disabled"});
     const f: ChallengeFields = { nonce: newNonce(), merchant, resourceId, priceBase: BigInt(rule.priceBase).toString(), chainId: cfg.chainId, contract, expiresAt: now() + ttl };
     const requestId = computeRequestId(f);
     store.insert({ requestId, ...f });
@@ -372,6 +381,7 @@ export function turnspike(cfg: TurnspikeConfig): TurnspikeMiddleware {
   const mw = handler as TurnspikeMiddleware;
   mw.store = store;
   mw.reconcile = async ({ lookbackBlocks = 50_000 } = {}) => {
+    if(store.financialHold()) return {scannedTo:-1,recovered:0};
     const wanted = store.unpaidIds();
     const head = await providers[0].getBlockNumber().catch(() => null);
     const saved = store.getMeta("reconciledBlock");
@@ -398,7 +408,7 @@ export function turnspike(cfg: TurnspikeConfig): TurnspikeMiddleware {
     emit({ evt: "reconciled", fromBlock: from, toBlock: r.toBlock, recovered });
     return { scannedTo: r.toBlock, recovered };
   };
-  mw.purge = () => store.purgeUnpaid({ retentionSeconds: retention, paymentGraceSeconds: paymentGrace });
+  mw.purge = () => store.financialHold()?0:store.purgeUnpaid({ retentionSeconds: retention, paymentGraceSeconds: paymentGrace });
   mw.close = () => {
     for (const p of providers) p.destroy();
     if (!cfg.store) store.close();

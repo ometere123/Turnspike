@@ -35,3 +35,13 @@ No claim of "audited", "trustless", or "production-ready" is made.
 
 ## 5. Operational security
 Separate keys: deployer, demo owner, demo agent, merchant. Fund each with the minimum. Record addresses, never keys. Real funds require developer approval per [11](11_DEVELOPMENT_SETUP_AND_DEPLOYMENT.md).
+
+### Native identity and public chain reads
+
+Native wallet connection grants no authentication or payment permission. Merchant identity resolution attaches a timestamped observation to the registered address. It cannot change the address, approve publication or update an allowlist. Optional QIE Wallet MCP calls send a public name or address to a pinned read-only endpoint. The runtime keeps its independent settlement checks and Turnspike MCP retains human payment confirmation. See [Phase 06](HACKATHON_PHASE_06.md).
+
+Merchant refund approval requires a wallet signature over the original payment and exact outbound transfer. Shared SQLite delivery fencing applies only to the authoritative merchant database. Refunds repay the owner wallet and do not reverse settlement or guarantee a chargeback. See [Phase 07](HACKATHON_PHASE_07.md).
+
+Financial backup copies remain private. Recovery holds protect writes and paid requests on the current gateway. An older binary can still replay reads and is unsafe as a paid rollback target. See [Phase 08](HACKATHON_PHASE_08.md).
+
+Grant expiry and operator revocation now protect workspace admission. The transaction signer has a separate broadcast hold. Mainnet refund verification requires agreement on canonical receipt evidence from the two pinned QIE endpoints. Distinct endpoints still require operational independence review. These are release controls and do not constitute an external audit. See [Phase 09](HACKATHON_PHASE_09.md).

@@ -1,6 +1,7 @@
 node_modules/
 .env
 .env.*
+.agent-state/
 !.env.example
 cache/
 artifacts/
@@ -12,6 +13,7 @@ apps/playground/dist/
 next-env.d.ts
 tsconfig.tsbuildinfo
 dist/
+dist-agent/
 apps/web-e2e/results/
 
 # Founder working notes, kept off GitHub (copies in the owner's Documents\Turnspike-private-notes)
@@ -23,3 +25,16 @@ docs/submission/video/STORYBOARD.md
 docs/submission/video/NARRATION.md
 docs/submission/FOUNDER_DECISIONS.md
 docs/FOUNDER_SUBMISSION_PREFLIGHT_*.md
+
+# Private financial runtime artifacts and SQLite sidecars.
+.agent-private/
+financial-backups/
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite-journal
+*.keystore
+*.keystore.json
+*-keystore.json
+signed-intent.json
+merchant-refund-config.json
+protected-paths.json

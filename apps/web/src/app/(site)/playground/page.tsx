@@ -1,16 +1,11 @@
 import type { Metadata } from "next";
-import { WalletProvider } from "@/lib/wallet";
-import { Playground } from "@/components/playground/playground";
+import { Workspace } from "@/components/playground/workspace";
 
 export const metadata: Metadata = {
-  title: "Playground",
-  description: "Run the scripted agent against the live Turnspike gateway on QIE Mainnet: pay, get refused over the cap, and watch replays rejected.",
+  title: "Agent Workspace",
+  description: "Run an authorized autonomous agent and inspect its spending, settlement and delivered data.",
 };
 
 export default function PlaygroundPage() {
-  return (
-    <WalletProvider>
-      <Playground />
-    </WalletProvider>
-  );
+  return <Workspace />;
 }

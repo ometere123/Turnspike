@@ -25,18 +25,18 @@ const PROTOCOL: [string, string][] = [
   ["Durable delivery", "The response is written to SQLite before it is sent. A delivery lease, renewed while the handler runs and fenced by a token, stops two requests running the handler at once and stops a stale run from storing a result. After a crash the handler runs again once the lease lapses, so handlers must be idempotent. This is at-least-once handler execution with one stored response, not exactly-once for arbitrary code."],
   ["Late and lost proofs", "A payment must be mined within 60 seconds of the challenge expiry (chain time), so a quoted price cannot be paid much later. A payment mined in time can be redeemed at any later point, and the gateway reconciles the chain every 15 minutes so payments made during an outage are found even if no proof arrives. Unpaid challenges are deleted only after that reconciliation and a 30 day retention. A payment mined after the deadline is recorded as paid but undelivered; there is no automatic refund."],
   ["Reorgs", "Receipts are accepted only after the configured confirmations and only if the block is still canonical at that height. A dropped payment never delivers."],
-  ["Public demo controls", "The demo agent needs a solved proof-of-work puzzle per run, per-visitor hourly and daily quotas, a shared daily transaction budget and a minimum gas balance, all persisted. The contract's own caps remain the final limit on QUSDC."],
+  ["Workspace execution", "An operator grants access to a specific agent configuration. The service limits execution and the vault enforces settlement policy."],
 ];
 
 const LIMITS: [string, string][] = [
   ["Unaudited", "The contract has not been audited. A per-account deposit cap (5 QUSDC) limits exposure. Do not deposit more than you can lose."],
   ["QUSDC issuer powers", "QUSDC's verified source gives a VAULT_ROLE mint and burn. Its bytecode has no pause, blacklist or upgrade selectors and it is not a proxy; we have not checked who holds the roles."],
-  ["Centralised gateway", "The gateway is one service. If it is down, paid APIs cannot deliver. It never holds your funds and never signs your payments. The playground's demo agent is the one key it keeps."],
+  ["Centralised gateway", "The gateway is one service. If it is down, paid APIs cannot deliver. It never holds your funds and never signs your payments."],
   ["Delivery is not provable on-chain", "The contract cannot verify that a resource was delivered. There is no refund if payment lands and delivery then fails; those rows are listed as paid but undelivered."],
   ["Finality is untested", "No reorg was seen over 94 observed blocks, which does not establish finality. The gateway waits for a configurable number of confirmations (default 2)."],
   ["Failed-call gas", "Reverted calls on QIE were charged exactly half the gas limit in all 5 samples. We treat that as a hypothesis and set gas limits deliberately."],
   ["Request ID collisions", "The on-chain replay key is (merchant, requestId), shared across owners. IDs are random per challenge, but someone who sees a pending ID could consume it and force that payer to request a new challenge. They cannot obtain the resource. A per-owner key would need a contract redeploy."],
-  ["Scope of the demo", "The playground's scripted agent spends from a demo account whose limits are on-chain. Its key is a gateway secret, not part of this website."],
+  ["Key custody", "An authorized agent signer is configured on the execution server. The browser cannot provision signers or change spending policy."],
 ];
 
 export default function SecurityPage() {

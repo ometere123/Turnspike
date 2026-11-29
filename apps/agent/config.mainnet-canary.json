@@ -1,0 +1,22 @@
+{
+  "owner": "0x23187BF36c9B935189cDa33DEEEc6912bC2A211B",
+  "agent": "0x5E7926E8427c3DfF6Eec82E27dA5D53c6DB28bd4",
+  "chainId": 1990,
+  "contract": "0xa2f2e042861a593cc582c6d2d43a24457dcf5d9c",
+  "token": "0x3F43DA82eC9A4f5285F10FaF1F26EcA7319E5DA5",
+  "rpc": "https://rpc1mainnet.qie.digital/",
+  "budgetBase": 2000,
+  "maxPriceBase": 2000,
+  "maxGasWei": "2000000000000000",
+  "reserveGasWei": "1000000000000000",
+  "services": [
+    {
+      "id": "turnspike.qusdc-activity.v1",
+      "description": "Analyze QUSDC transfers at a fixed block snapshot.",
+      "origin": "https://turnspike-qie.fly.dev",
+      "merchant": "0xceeFC1Cf07984D823Db90FaC317069F8BDCDB761",
+      "priceBase": 2000,
+      "kind": "activity"
+    }
+  ]
+}

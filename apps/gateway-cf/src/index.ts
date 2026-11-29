@@ -1,3 +1,4 @@
+import { DataUnavailable, ReportLimit } from "../../gateway/src/data-rpc";
 import { computeRequestId, newNonce, sameSecret, sha256, sign, verifySig, type ChallengeFields } from "./challenge";
 import { ChainUnavailable, isUsedOnChain, scanPaid, verifyPayment, withFailover, type ChainConfig } from "./chain";
 import type { ExportRow, Ledger, PaymentRow, Stored } from "./ledger";
@@ -10,7 +11,7 @@ const RETRY_AFTER = 4;
 const MAX_RESPONSE = 1_048_576;
 const hex32 = /^0x[0-9a-fA-F]{64}$/;
 const address = /^0x[0-9a-fA-F]{40}$/;
-const FREE = ["/healthz", "/readyz", "/v1/config", "/v1/stats", "/v1/history", "/v1/payments/:requestId", "/demo/status"];
+const FREE = ["/healthz", "/readyz", "/v1/config", "/v1/stats", "/v1/history", "/v1/payments/:requestId"];
 
 interface Settings extends ChainConfig { token: string; ttl: number; retention: number; lease: number; perDay: number; perMinute: number; own: string[]; origins: string[]; payments: boolean; secrets: string[]; fromBlock: number }
 
@@ -108,11 +109,10 @@ async function route(req: Request, url: URL, env: Env, ctx: ExecutionContext, cf
     return json({ ok: storage && rpc.ok, storage, rpc: rpc.ok, head: rpc.head, payments: cfg.payments }, storage && rpc.ok ? 200 : 503);
   }
   if (path === "/v1/config") {
-    return json({ chainId: cfg.chainId, contract: cfg.contract, token: cfg.token, merchant: cfg.merchant, priceBase: "1000", priceAddressBase: "1000", priceActivityBase: "2000", confirmations: cfg.confirmations, demoEnabled: false, paymentsEnabled: cfg.payments, explorer: env.EXPLORER });
+    return json({ chainId: cfg.chainId, contract: cfg.contract, token: cfg.token, merchant: cfg.merchant, priceBase: "1000", priceAddressBase: "1000", priceActivityBase: "2000", confirmations: cfg.confirmations, paymentsEnabled: cfg.payments, explorer: env.EXPLORER });
   }
   if (path === "/v1/stats") return json(await store(ledger.stats(cfg.own)));
   if (path === "/v1/history") return json({ payments: await store(ledger.recent(Number(url.searchParams.get("limit") ?? 20) || 20)) });
-  if (path === "/demo/status") return json({ enabled: false });
   const status = /^\/v1\/payments\/(0x[0-9a-fA-F]{64})$/.exec(path);
   if (status) {
     const id = status[1]!.toLowerCase();
@@ -216,10 +216,12 @@ async function deliver(cfg: Settings, ledger: DurableObjectStub<Ledger>, request
     body = new TextEncoder().encode(JSON.stringify(value)).buffer as ArrayBuffer;
     if (body.byteLength > MAX_RESPONSE) throw new Error("response_too_large");
   } catch (e) {
-    const why = e instanceof ChainUnavailable ? "rpc_unavailable" : e instanceof Error ? e.message.slice(0, 80) : "handler_failed";
+    const why = e instanceof ChainUnavailable || e instanceof DataUnavailable ? "rpc_unavailable"
+      : e instanceof ReportLimit ? "report_limit_exceeded" : "handler_failed";
     await store(ledger.release(requestId, token, why)); // paid and not delivered: the same proof can try again
-    log({ evt: "delivery_failed", correlationId, requestId, reason: why });
-    return json({ error: "delivery_failed", reason: e instanceof ChainUnavailable ? "rpc_unavailable" : "handler_failed", retryAfter: RETRY_AFTER }, 503, { "retry-after": String(RETRY_AFTER) });
+    const detail = e instanceof DataUnavailable || e instanceof ReportLimit ? e.message : undefined;
+    log({ evt: "delivery_failed", correlationId, requestId, reason: why, detail });
+    return json({ error: "delivery_failed", reason: why, retryAfter: RETRY_AFTER }, 503, { "retry-after": String(RETRY_AFTER) });
   }
   const s: Stored = { status: 200, type: "application/json; charset=utf-8", headers: { "cache-control": "private, no-store" }, body };
   if (!(await store(ledger.complete(requestId, token, s)))) {

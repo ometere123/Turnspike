@@ -20,7 +20,8 @@ export default function Home() {
               AI agents pay APIs per request in QUSDC. The owner&apos;s limits live in the contract, so an agent cannot overspend.
             </p>
             <div className="mt-9 flex flex-col gap-3 sm:flex-row">
-              <Button asChild size="lg"><Link href="/app">Set your limits</Link></Button>
+              <Button asChild size="lg"><Link href="/playground">Open Agent Workspace</Link></Button>
+              <Button asChild size="lg" variant="secondary"><Link href="/app">Set your limits</Link></Button>
               <Button asChild size="lg" variant="secondary"><Link href="/operations">Inspect a real payment</Link></Button>
             </div>
           </div>

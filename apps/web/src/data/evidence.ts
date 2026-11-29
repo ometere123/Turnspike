@@ -41,7 +41,7 @@ export const SDK_RUN: EvidenceTx[] = [
 ];
 
 export const PLAYGROUND_RUN: EvidenceTx[] = [
-  { label: "Public playground: paid call", hash: "0xde6b53d5e40726d0c5096b3c5fc017bb0b91aa97b4c785f94b344c4c142b0af2", outcome: "success", note: "24 November 2026, 0.001 QUSDC, delivered", source: "evidence/M10_live_purchase_2026-11-24.md" },
+  { label: "Historical scripted playground: paid call", hash: "0xde6b53d5e40726d0c5096b3c5fc017bb0b91aa97b4c785f94b344c4c142b0af2", outcome: "success", note: "24 November 2026, 0.001 QUSDC, delivered", source: "evidence/M10_live_purchase_2026-11-24.md" },
 ];
 
 export const OWNER_CYCLE: EvidenceTx[] = [
@@ -71,7 +71,7 @@ export const LIVE_DEMO: EvidenceTx[] = [
 export interface TestRecord { name: string; result: string; file: string }
 export const TESTS: TestRecord[] = [
   { name: "Contract tests (TEST-C01 to C13, SEC-008 ABI check, token-conservation fuzz)", result: "15 passing; contract line coverage 100%, branch 87.5%", file: "evidence/M1_contract_tests.txt" },
-  { name: "Middleware, gateway and demo-guard tests (protocol, security, retention, reconciliation, fenced leases, response fidelity, request binding, demo quotas, paid endpoints)", result: "50 passing on a local chain, including a real process crash and restart, concurrent redemption, chain reconciliation of an unredeemed payment, a handler slower than its lease, binary responses, a simulated reorg and storage failures", file: "docs/RELEASE_QA.md" },
+  { name: "Historical release middleware, gateway and demo-guard tests (protocol, security, retention, reconciliation, fenced leases, response fidelity, request binding, demo quotas, paid endpoints)", result: "50 passing on a local chain, including a real process crash and restart, concurrent redemption, chain reconciliation of an unredeemed payment, a handler slower than its lease, binary responses, a simulated reorg and storage failures", file: "docs/RELEASE_QA.md" },
   { name: "Agent client SDK (@turnspike-qie/client) against the real middleware and contract", result: "39 passing: trusted payment, replay without second payment, price ceiling, untrusted merchant and origin, wrong network, low balance, paused, revoked, unlisted merchant, no gas, dry run, decline, expiry, gateway down after payment, crash between broadcast and journal write, unconfirmed transaction, delayed gateway, state change before broadcast", file: "docs/RELEASE_QA.md" },
   { name: "CLI (turnspike) on a local chain", result: "11 passing: usage and exit codes, init without secrets, account inspect, probe, refusal without confirmation, dry run, pay and verify, policy refusals, wrong password, doctor", file: "docs/RELEASE_QA.md" },
   { name: "MCP server over stdio, both protocol versions, and the read-only Worker in workerd (local chain)", result: "14 and 4 passing: payment only after a yes, refusals, price raised after the yes, hosts and redirects refused, concurrent calls, restart. No real payment made", file: "packages/mcp/README.md" },
@@ -94,7 +94,7 @@ export const NOT_YET: string[] = [
   "Chain finality: no reorg was observed over 94 blocks, which does not establish finality.",
   "Who holds QUSDC mint and burn roles.",
   "Mobile wallets and screen readers have not been tried. One browser wallet has run the full owner cycle on mainnet (evidence M11).",
-  "The public demo is protected by quotas, proof of work and a gas floor, but the demo agent holds a small funded key on the gateway; if it runs out of gas the demo pauses until topped up.",
+  "The production canary is closed. Live agent execution requires a separately authorized operator grant and funding.",
   "No external user or merchant has used Turnspike yet. Every mainnet transaction here is from project-operated wallets; the usage counters above show whatever the gateway records.",
   "The npm packages (@turnspike-qie/middleware 0.1.0, client 0.1.1, cli 0.1.1) were installed and run from a clean folder by the project, not yet by an independent developer.",
 ];
