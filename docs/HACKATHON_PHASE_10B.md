@@ -41,3 +41,9 @@ The independent agent health check is on loopback and the existing gateway healt
 ## Verification status at candidate commit
 
 Pinned local gateway and agent builds and the Next.js production build were exercised during packaging. The loopback proxy unit/integration test passed. The paid-recovery integration suite did not start on two concurrent Windows runs because its Hardhat setup hook exceeded 60 seconds. The Phase 10A run passed before the package changes. Report additional Linux container, hosting and regression evidence after verification. No mainnet operation or paid model request occurred. A read-only sum of 23 accounting rows is 2,529 microdollars.
+
+### Follow-up validation
+
+Vercel Hobby project turnspike-qie built an authenticated preview from source 599882af79f7e84ff90b65525f0b6713699c2a0e. Deployment dpl_6zfEVx6pKfoDzELfgZfLaSbUcrFg reached Ready. Existing Vercel authentication verified the actual workspace, catalog, merchant and operations HTML at the preview URL. Unauthenticated automation reached the login screen, even with HTTP 200. Do not treat that status alone as application evidence. Preview protection remains in place.
+
+The gateway integration harness now invokes the pinned local Hardhat CLI directly on an ephemeral loopback port instead of using npx with a fixed port and Windows-specific process teardown. It passed all five local recovery tests on rerun, along with the dedicated workspace proxy test. The production Fly configuration passed CLI validation. Hosted legacy gateway Node RSS was about 89 MiB in a read-only sample with 0 percent busy CPU during that brief sample. These are separate from candidate measurements.

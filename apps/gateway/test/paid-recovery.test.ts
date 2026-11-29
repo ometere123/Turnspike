@@ -1,8 +1,10 @@
 import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
-import { spawn, spawnSync, ChildProcess } from "node:child_process";
+import { spawn, ChildProcess } from "node:child_process";
+import { once } from "node:events";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createServer } from "node:net";
 import type { Server } from "node:http";
 import { ContractFactory, HDNodeWallet, JsonRpcProvider, NonceManager, ethers } from "ethers";
 import { createGateway } from "../src/server";
@@ -11,8 +13,8 @@ import { FileJournal, TurnspikeClient } from "../../../packages/client/src";
 
 // Local Hardhat chain with the real TurnpikeAllowance. MockERC20 is the labelled test double for the token (local chain only).
 // The mnemonic is the public Hardhat test phrase; its keys hold no real value.
-const PORT = 8602;
-const RPC = `http://127.0.0.1:${PORT}`;
+const root = join(__dirname, "../../..");
+let rpc: string;
 const PHRASE = "test test test test test test test test test test test junk";
 const art = (p: string) => JSON.parse(readFileSync(join(__dirname, "../../../artifacts/contracts", p), "utf8"));
 let node: ChildProcess, provider: JsonRpcProvider;
@@ -21,22 +23,32 @@ const w = (i: number) => HDNodeWallet.fromPhrase(PHRASE, undefined, `m/44'/60'/0
 const servers: { server: Server; close: () => void }[] = [];
 
 async function boot(extra: Record<string, string> = {}) {
-  const port = 8620 + servers.length;
   const gw = createGateway({
-    RPC_URL_1: RPC, CHAIN_ID: "31337", QUSDC_ADDRESS: await token.getAddress(), ALLOWANCE_ADDRESS: await vault.getAddress(), MERCHANT_ADDRESS: merchant,
+    RPC_URL_1: rpc, CHAIN_ID: "31337", QUSDC_ADDRESS: await token.getAddress(), ALLOWANCE_ADDRESS: await vault.getAddress(), MERCHANT_ADDRESS: merchant,
     HMAC_SECRET: "d".repeat(40), DB_PATH: join(mkdtempSync(join(tmpdir(), "demo-")), "d.sqlite"), CONFIRMATIONS: "1",
     ...extra,
   });
-  const server = await new Promise<Server>((r) => { const s = gw.app.listen(port, () => r(s)); });
+  const server = await new Promise<Server>((r) => { const s = gw.app.listen(0, "127.0.0.1", () => r(s)); });
   const base = `http://127.0.0.1:${(server.address() as any).port}`;
   servers.push({ server, close: gw.close });
   return { base, gw };
 }
 beforeAll(async () => {
   process.env.TURNSPIKE_LOG = "off";
-  node = spawn("npx", ["hardhat", "node", "--port", String(PORT)], { cwd: join(__dirname, "../../.."), shell: true, stdio: "ignore" });
-  provider = new JsonRpcProvider(RPC, 31337, { staticNetwork: true });
-  for (let i = 0; ; i++) { try { await provider.getBlockNumber(); break; } catch { if (i >= 240) throw new Error(`local Hardhat chain at ${RPC} did not start within 120 s`); await new Promise((r) => setTimeout(r, 500)); } }
+  const listener = createServer().listen(0, "127.0.0.1");
+  await once(listener, "listening");
+  const address = listener.address();
+  if (!address || typeof address === "string") throw new Error("Missing local chain port");
+  await new Promise<void>(resolve => listener.close(() => resolve()));
+  rpc = "http://127.0.0.1:" + address.port;
+  node = spawn(process.execPath, [join(root, "node_modules/hardhat/internal/cli/bootstrap.js"), "node", "--hostname", "127.0.0.1", "--port", String(address.port)], { cwd: root, stdio: "ignore" });
+  provider = new JsonRpcProvider(rpc, 31337, { staticNetwork: true, pollingInterval: 200 });
+  let ready = false;
+  for (let i = 0; i < 160 && node.exitCode === null; i++) {
+    try { await provider.getBlockNumber(); ready = true; break; }
+    catch { await new Promise(resolve => setTimeout(resolve, 250)); }
+  }
+  if (!ready) throw new Error("Local Hardhat chain did not start");
   owner = new NonceManager(w(0)); agent = new NonceManager(w(1));
   merchant = w(2).address; ownerAddr = await owner.getAddress();
   const dep = async (a: any, ...args: any[]) => { const c = await new ContractFactory(a.abi, a.bytecode, owner).deploy(...args); await c.waitForDeployment(); return c as unknown as ethers.Contract; };
@@ -51,8 +63,8 @@ beforeAll(async () => {
 
 afterAll(() => {
   for (const s of servers) { s.server.close(); try { s.close(); } catch { /* already closed */ } }
-  spawnSync("taskkill", ["/pid", String(node.pid), "/T", "/F"], { shell: true, stdio: "ignore" });
-  provider.destroy();
+  node?.kill();
+  provider?.destroy();
 });
 
 it("retired scripted routes are unavailable", async () => {
@@ -123,13 +135,13 @@ describe("second paid endpoint: /v1/address/:address", () => {
     const client = () => new TurnspikeClient({
       signer: agent, owner: ownerAddr, confirmations: 1, journal: new FileJournal(journal), redeemTimeoutMs: 800,
       network: { name: "local", chainId: 31337, contract: String(vault.target), token: String(token.target),
-        decimals: 6, rpcUrls: [RPC], explorer: "http://localhost" },
+        decimals: 6, rpcUrls: [rpc], explorer: "http://localhost" },
       policy: { payees: [{ origin: base, merchant }], maxPriceBase: 2000n },
     });
     const realFetch = globalThis.fetch;
     let failedReads = 0, dataOffline = true, quoteObserved = false;
     const stub = vi.spyOn(globalThis, "fetch").mockImplementation(async (resource, init) => {
-      if (resource === RPC && dataOffline && typeof init?.body === "string" && JSON.parse(init.body).method === "eth_getLogs") {
+      if (resource === rpc && dataOffline && typeof init?.body === "string" && JSON.parse(init.body).method === "eth_getLogs") {
         failedReads++;
         throw new Error("test data RPC outage");
       }
