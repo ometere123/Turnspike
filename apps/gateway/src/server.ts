@@ -1,4 +1,5 @@
 import { existsSync } from "node:fs";
+import { timingSafeEqual } from "node:crypto";
 import { request } from "node:http";
 import express from "express";
 import { z } from "zod";
@@ -19,6 +20,8 @@ const envSchema = z.object({
   PRICE_ACTIVITY_BASE_UNITS: z.string().regex(/^\d+$/).default("2000"),
   OWN_ADDRESSES: z.string().optional(), ALLOWED_ORIGINS: z.string().optional(),
   PAYMENT_CHALLENGES_ENABLED:z.enum(["true","false"]).default("true"),
+  PAYMENT_PRIVATE_CHALLENGES:z.enum(["true","false"]).default("false"),
+  PAYMENT_CANARY_QUOTE_TOKEN:z.string().regex(/^[a-f0-9]{64}$/).optional(),
   PAYMENT_CHALLENGE_HOLD_FILE:z.preprocess(value=>value===""?undefined:value,z.string().min(1).optional()),
   RECONCILE: z.enum(["true", "false"]).default("true"),
   WORKSPACE_LOOPBACK_PORT: z.coerce.number().int().min(1024).max(65535).optional(),
@@ -70,10 +73,18 @@ export function createGateway(raw: GatewayEnv) {
     return readiness ?? Promise.resolve(lastReady);
   };
   const store = new Store(env.DB_PATH);
+  const quoteToken = env.PAYMENT_CANARY_QUOTE_TOKEN;
   const mw = turnspike({
     rpcUrls: urls, chainId, contract: env.ALLOWANCE_ADDRESS, token: env.QUSDC_ADDRESS, merchant: env.MERCHANT_ADDRESS,
     hmacSecrets: [env.HMAC_SECRET, ...(env.HMAC_SECRET_PREVIOUS ? [env.HMAC_SECRET_PREVIOUS] : [])], dbPath: env.DB_PATH, store,
-    challengesEnabled:()=>env.PAYMENT_CHALLENGES_ENABLED==="true"&&(!env.PAYMENT_CHALLENGE_HOLD_FILE||!existsSync(env.PAYMENT_CHALLENGE_HOLD_FILE)),
+    challengesEnabled:req=>{
+      if(env.PAYMENT_CHALLENGES_ENABLED!=="true"||(env.PAYMENT_CHALLENGE_HOLD_FILE&&existsSync(env.PAYMENT_CHALLENGE_HOLD_FILE)))return false;
+      if(env.PAYMENT_PRIVATE_CHALLENGES!=="true")return true;
+      const supplied=req.get("x-turnspike-private-quote");
+      return Boolean(quoteToken&&supplied&&/^[a-f0-9]{64}$/.test(supplied)&&
+        req.method==="GET"&&/^\/qusdc-activity\/0x[0-9a-fA-F]{40}$/.test(req.path)&&
+        timingSafeEqual(Buffer.from(supplied,"hex"),Buffer.from(quoteToken,"hex")));
+    },
     confirmations: env.CONFIRMATIONS, challengeTtlSeconds: env.CHALLENGE_TTL_SECONDS,
     prices: {
       "/block-summary": { resourceId: "block-summary", priceBase: env.PRICE_A_BASE_UNITS },

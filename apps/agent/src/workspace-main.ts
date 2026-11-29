@@ -61,6 +61,14 @@ async function main() {
     const s=setting("AGENT_LIMIT_"+key.toUpperCase());
     if (s) policy[key]=/^\d+$/.test(s)?Number(s):NaN;
   }
+  if(setting("AGENT_MAINNET_SIGNING_ENABLED")==="true"){
+    const now=new Date();
+    const expires=Date.parse(rows[0].expiresAt);
+    if(rows.length!==1||rows[0].dailyRuns!==1||expires<=now.getTime()||
+      new Date(expires).toISOString().slice(0,10)!==now.toISOString().slice(0,10)||
+      policy.purchases!==1||policy.calls!==8||policy.task>5000||policy.live>7529)
+      throw new Error("unsafe_mainnet_canary_limits");
+  }
   const state=new State(ledger,policy);
   const catalog=new Catalog(state.db,origin);
   const journal=new FileJournal(join(directory,"journal.json"));
@@ -70,12 +78,13 @@ async function main() {
     !existsSync(join(directory,"disable-execution")) && !existsSync(join(directory,"disable-mainnet-signing"));
   const grants:Grant[]=[];
   for(const row of rows){
-    const password=setting(row.passwordEnv);
-    if (password===undefined) throw new Error("keystore_password_required");
+    const secret=setting(row.passwordEnv);
+    if (secret===undefined) throw new Error("keystore_password_required");
+    const password=row.passwordEnv.endsWith("_BASE64")?Buffer.from(secret,"base64").toString("utf8"):secret;
     const wallet=await Wallet.fromEncryptedJson(readFileSync(row.keystore,"utf8"),password);
     const config=configFrom(row.config);
     grants.push({id:row.id,expiresAt:Date.parse(row.expiresAt),revoked:()=>existsSync(join(directory,"revoked-grant-"+row.id)),label:row.label,mode:row.mode,dailyRuns:row.dailyRuns,hash:row.hash,
-      runtime:paymentRuntime(config,wallet.privateKey,state,journal,catalog,mayPay,mainnetEnabled),fingerprint:sha(JSON.stringify(config))});
+      runtime:paymentRuntime(config,wallet.privateKey,state,journal,catalog,mayPay,mainnetEnabled,setting("AGENT_CANARY_QUOTE_TOKEN")),fingerprint:sha(JSON.stringify(config))});
   }
   const refundFile=setting("AGENT_REFUND_CONFIG");
   const refundConfig=refundFile?JSON.parse(readFileSync(refundFile,"utf8")):undefined;

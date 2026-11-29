@@ -1,0 +1,46 @@
+# Phase 10C · Mainnet canary preflight
+
+Baseline 29070370037dd3f3295a612962de4a5a449cf813 on feat/hackathon-agent-paid-api. The live baseline is Fly release v4, image sha256:834923f7a658617b4ba3eba72b9f510c0bad3e09385f5bad2989294e276af2fa, and Vercel dpl_CVQiruudQuJhU4ubBrk8tdtgH1Mj. Production gateway health returned 200. Workspace config and new payment quotes returned 503. The legacy demo status route returned 404. The gateway reported seven delivered records and the activity price of 2,000 base units.
+
+## Financial preflight
+
+At QIE block 12,252,618 both pinned RPC endpoints agreed on chain 1990, vault runtime Keccak 0x590c9aefe212464ef0e4a20cb55f6308350cb5e49c23a40d2fb8e188776d0e88, six token decimals, the approved QUSDC contract, five-QUSDC deposit cap and gas price of 1.125 gwei. The latest and pending nonces agreed at the check.
+
+| Wallet | QIE | QUSDC base units | Nonce |
+|---|---:|---:|---:|
+| Selected owner 0x23187BF36c9B935189cDa33DEEEc6912bC2A211B | 0.399537976 | 3,402 | 9 |
+| Replacement signer 0x5E7926E8427c3DfF6Eec82E27dA5D53c6DB28bd4 | 0 | 0 | 0 |
+| Merchant 0xceeFC1Cf07984D823Db90FaC317069F8BDCDB761 | 0 | 10,000 | 0 |
+
+The selected owner had zero vault balance, zero approval, zero authorized signer, an existing merchant permission and no pause. The prior policy was 1,000 per call and 2,000 per UTC day. The wallet's 3,402 base units are sufficient to deposit 2,000 without a top-up. The apparent 1,000-unit remaining amount came from subtracting the raw account struct's historical spend without testing dayIndex. On common block 12,252,631 both RPCs returned stored day 20,781, current day 20,786, stored spend 1,000 and the dated spentToday getter returning zero. Effective remaining was 2,000. Both RPCs found the historic 1,000-base-unit Paid event at block 12,142,945 and event index 1. [Historical receipt](https://mainnet.qie.digital/tx/0x6aecd269e16613c2883b44c9ec3f5fd1d121e3b1f1663d0d7fe96c86307441f8)
+
+### Owner review before any transactions
+
+The only signing wallet for setup is the selected owner above, on QIE Mainnet. Refresh these estimates before presenting transactions and enforce one combined 0.005 QIE gas ceiling across setup and payment. The 0.003 QIE signer funding principal is separate.
+
+| Operation | Destination and expected change | Dual-RPC gas estimate at preflight |
+|---|---|---:|
+| Native transfer | Replacement signer, exactly 0.003 QIE to fund gas and reserve | 21,000 gas, 0.000023625 QIE at observed price |
+| Token approve | QUSDC token 0x3F43DA82eC9A4f5285F10FaF1F26EcA7319E5DA5, approve vault 0xa2f2e042861a593cc582c6d2d43a24457dcf5d9c for 2,000 units | 46,949 gas, 0.000052817625 QIE |
+| Deposit | Same vault, deposit 2,000 base units from owner | Re-estimate after exact approval or use a verified state-override simulation |
+| Set policy | Same vault, select replacement signer with 2,000 base units each for per-call and UTC-day caps | 54,903 gas, 0.000061765875 QIE |
+
+No merchant permission transaction needed at the observed state. The owner must review and approve every wallet confirmation personally. Leave signer gas funding until the hosted readiness, isolated quote restriction, grant, and ledger gates pass. Confirm actual fees from receipts. The signer may spend at most 0.002 QIE in gas for the payment and must retain the 0.001 QIE reserve at preflight. Allow at most 0.003 QIE for setup gas, including funding gas. Two receipt confirmations are configured for the gateway. Independently verify matching canonical receipts and actual confirmation counts through both RPCs before declaring acceptance. Production refunds remain off.
+
+## Protected state and canary guard
+
+Local SQLite integrity was ok with 23 calls, 2,529 microdollars accounted, no ambiguous cost reservations and no active session. The existing source was put under the application financial hold before taking the online SQLite snapshot and copying its SDK journal. The authoritative snapshot and journal were transferred over authenticated Fly SFTP, matched by SHA-256 on the host and installed with mode 0600 under the agent UID. The hosted copy retained the same financial hold and the local source remained held. No fresh budget rows were created. Use gpt-6-luna, eight calls, one purchase, AGENT_LIMIT_TASK=5000 and AGENT_LIMIT_LIVE=7529 for the absolute cumulative canary cap. Original accounting and availability remain $0.002529 charged, $0.047471 testing and $0.497471 application.
+
+The v4 global quote switch is too broad for the canary. The candidate adds a server-private credential gate for new QUSDC activity quotes only and pins the authorized signer and owner. It preserves turnspike/1 proofs, prior redemption, delivery fences and holds. The candidate requires one expiring grant confined to one UTC day, one intended purchase and bounded model limits. The owner-only local hidden prompt verifies the encrypted signer password and stages configuration without starting a model request. Keep production on disabled controls until the reviewed artifact, protected credential staging and credentialed inactive health have all been independently verified.
+
+## Acceptance status
+
+**FAIL / incomplete pending release and manual owner setup.** The preflight was read only with respect to QIE Mainnet. No signer funding, setup transaction, autonomous payment, report delivery or paid model call occurred. Consequently no new transaction hash, request or log identifier, model tools, usage, generated analysis, objective outcome or execution recording exists. Production stays financially disabled. The desktop and mobile evidence is limited to unauthenticated preflight screenshots in local AppData under Turnspike10C-Evidence. It contains no grant or financial proof.
+
+Phase 11 financial acceptance remains blocked. A later judge proposal requires a separate approval after successful canary closure. Start with one private expiring grant, one task, at most 0.002 QUSDC, a separately reserved signer gas ceiling and a separately approved aggregate model budget. Revoke the grant after judging and keep public browsing read only. No automatic on-chain cleanup is included.
+
+## Follow-up checks
+
+The host API verified the staged encrypted signer against the local checksum and approved public address, with UID 10002 and mode 0600. There was no plaintext unlock in the hosted runtime. The source temporary SFTP directory was root-private. The Fly SSH tunnel intermittently failed DNS and WireGuard service probes. The authenticated Machine Exec API completed the encrypted-file check without opening access.
+
+Both TypeScript builds passed. Three focused tests passed, covering hosted routing, private quote permission, and mainnet signing refusal. A wider gateway run hit a local Hardhat startup failure and skipped its chain integration cases. The private quote test uses an isolated RPC fixture for token readiness and does not produce a payment. The current public transfer sample was independently queried on both RPCs. Address 0x3EcD3b3fa22Cc251301BA78F4Ba014f78B6FE542 appeared in both QUSDC Transfer events within blocks 12,252,851–12,254,650. It is a candidate for the later objective, subject to rechecking a useful current window. The sampled logs were read-only readiness evidence.

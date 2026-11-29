@@ -28,7 +28,7 @@ for (const name of [database, database + "-wal", database + "-shm", database + "
   catch (error) { if (error.code !== "ENOENT") throw error; }
 }
 
-const gatewayNames = /^(?:RPC_URL_[12]|CHAIN_ID|QUSDC_ADDRESS|ALLOWANCE_ADDRESS|MERCHANT_ADDRESS|HMAC_SECRET(?:_PREVIOUS)?|CONFIRMATIONS|CHALLENGE_TTL_SECONDS|DATA_\w+|PRICE_\w+|OWN_ADDRESSES|ALLOWED_ORIGINS|PAYMENT_CHALLENGES_ENABLED|PAYMENT_CHALLENGE_HOLD_FILE|RECONCILE)$/;
+const gatewayNames = /^(?:RPC_URL_[12]|CHAIN_ID|QUSDC_ADDRESS|ALLOWANCE_ADDRESS|MERCHANT_ADDRESS|HMAC_SECRET(?:_PREVIOUS)?|CONFIRMATIONS|CHALLENGE_TTL_SECONDS|DATA_\w+|PRICE_\w+|OWN_ADDRESSES|ALLOWED_ORIGINS|PAYMENT_CHALLENGES_ENABLED|PAYMENT_CHALLENGE_HOLD_FILE|PAYMENT_PRIVATE_CHALLENGES|PAYMENT_CANARY_QUOTE_TOKEN|RECONCILE)$/;
 const agentNames = /^(?:AGENT_\w+|OPENAI_API_KEY|OPENAI_MODEL)$/;
 function environment(allowed) {
   return { NODE_ENV: "production", ...Object.fromEntries(Object.entries(process.env).filter(([name]) => allowed.test(name))) };

@@ -48,3 +48,36 @@ test("hosted gateway forwards only application routes to its loopback workspace"
     gateway.close();
   }
 });
+
+test("opens activity quotes only for the private canary credential", async () => {
+  const rpc = createServer(async (req, res) => {
+    let body = "";
+    for await (const chunk of req) body += String(chunk);
+    const {method} = JSON.parse(body);
+    res.end(JSON.stringify({jsonrpc:"2.0",id:1,result:method==="eth_chainId"?"0x7a69":"0x06"}));
+  });
+  const rpcPort = await listen(rpc);
+  const address = "0x0000000000000000000000000000000000000001";
+  const token = "a".repeat(64);
+  const gateway = createGateway({
+    RPC_URL_1:"http://127.0.0.1:"+rpcPort,CHAIN_ID:"31337",QUSDC_ADDRESS:address,ALLOWANCE_ADDRESS:address,
+    MERCHANT_ADDRESS:address,HMAC_SECRET:"fixture-only-for-private-quote-test",DB_PATH:":memory:",RECONCILE:"false",
+    PAYMENT_PRIVATE_CHALLENGES:"true",PAYMENT_CANARY_QUOTE_TOKEN:token,
+  });
+  const server = createServer(gateway.app);
+  const url = "http://127.0.0.1:" + await listen(server);
+  try {
+    const path=url+"/v1/qusdc-activity/"+address+"?blocks=100";
+    const options={headers:{"x-turnspike-private-quote":token}};
+    expect((await fetch(path)).status).toBe(503);
+    expect((await fetch(path,{headers:{"x-turnspike-private-quote":"b".repeat(64)}})).status).toBe(503);
+    expect((await fetch(url+"/v1/block-summary",options)).status).toBe(503);
+    expect((await fetch(path,options)).status).toBe(402);
+  } finally {
+    server.closeAllConnections();
+    server.close();
+    rpc.closeAllConnections();
+    rpc.close();
+    gateway.close();
+  }
+});

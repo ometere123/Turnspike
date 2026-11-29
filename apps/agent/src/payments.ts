@@ -10,7 +10,7 @@ const same = (a: string,b: string) => a.toLowerCase() === b.toLowerCase();
 const number = (value: bigint) => value.toString();
 export const errorCode = (error: unknown) => error instanceof Error && /^[a-z][a-z0-9_]{1,63}$/.test(error.message) ? error.message : "operation_failed";
 
-export function paymentRuntime(raw: unknown, key: string, state: State, journal: FileJournal, catalog?:Catalog,mayPay:()=>boolean=()=>true,mainnetEnabled:()=>boolean=()=>false) {
+export function paymentRuntime(raw: unknown, key: string, state: State, journal: FileJournal, catalog?:Catalog,mayPay:()=>boolean=()=>true,mainnetEnabled:()=>boolean=()=>false,quoteToken?:string) {
   const config = configFrom(raw);
   const available=(service:Service)=>catalog?.permits(service,config.chainId) ?? !service.id.startsWith("merchant.");
   const rpc = new URL(config.rpc);
@@ -25,11 +25,22 @@ export function paymentRuntime(raw: unknown, key: string, state: State, journal:
       config.services[0].origin!=="https://turnspike-qie.fly.dev" ||
       !same(config.services[0].merchant,"0xceeFC1Cf07984D823Db90FaC317069F8BDCDB761")) throw new Error("invalid_mainnet_canary_configuration");
   } else if (config.chainId !== 31337 || !local(rpc) || rpc.pathname !== "/" || rpc.search || rpc.hash) throw new Error("local_chain_required");
-  const canSign=()=>mayPay()&&(!mainnet||mainnetEnabled());
+  const privateQuotes=mainnet&&!!quoteToken&&/^[a-f0-9]{64}$/.test(quoteToken);
+  const canSign=()=>mayPay()&&(!mainnet||(privateQuotes&&mainnetEnabled()&&
+    same(config.owner,"0x23187BF36c9B935189cDa33DEEEc6912bC2A211B")&&
+    same(config.agent,"0x5E7926E8427c3DfF6Eec82E27dA5D53c6DB28bd4")));
   const request = new FetchRequest(rpc.href);
   request.timeout = 5000;
   const provider = new JsonRpcProvider(request, config.chainId, { cacheTimeout: -1, batchMaxCount: 1 });
-  const fetchResource = guardedFetch(config);
+  const guarded=guardedFetch(config);
+  const fetchResource:typeof fetch=(input,options)=>{
+    if(!privateQuotes || (typeof input!=="string"&&!(input instanceof URL)))return guarded(input,options);
+    const url=new URL(input);
+    if(url.origin!==config.services[0].origin||!/^\/v1\/qusdc-activity\/0x[0-9a-fA-F]{40}$/.test(url.pathname))return guarded(input,options);
+    const headers=new Headers(options?.headers);
+    if(!headers.has("x-payment"))headers.set("x-turnspike-private-quote",quoteToken!);
+    return guarded(url,{...options,headers});
+  };
   const ceiling = BigInt(config.maxGasWei), reserve = BigInt(config.reserveGasWei);
   let authorized: { quote: Quote; signal: AbortSignal } | undefined;
   class GuardedWallet extends Wallet {

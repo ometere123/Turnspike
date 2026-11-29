@@ -79,7 +79,7 @@ export interface TurnspikeConfig {
   dbPath: string;
   confirmations?: number; // default 2
   /** Pause challenge issuance while existing delivery and replay remain available. */
-  challengesEnabled?: () => boolean;
+  challengesEnabled?: (req: Request) => boolean;
   challengeTtlSeconds?: number; // default 300
   /** A payment mined up to this many seconds after the challenge expiry is accepted. Default 60. */
   paymentGraceSeconds?: number;
@@ -209,7 +209,7 @@ export function turnspike(cfg: TurnspikeConfig): TurnspikeMiddleware {
       const resourceId = resourceIdFor(req, rule);
       const header = req.header("x-payment");
       if (!header) {
-        if(cfg.challengesEnabled?.()===false)return fail(res,503,{error:"payment_challenges_disabled"});
+        if(cfg.challengesEnabled?.(req)===false)return fail(res,503,{error:"payment_challenges_disabled"});
         return await issueChallenge(req,res,resourceId,rule,correlationId);
       }
 
@@ -278,7 +278,7 @@ export function turnspike(cfg: TurnspikeConfig): TurnspikeMiddleware {
       const reason = await rule.preflight(req);
       if (reason) return fail(res, 503, { error: reason }); // nothing charged, no challenge
     }
-    if(cfg.challengesEnabled?.()===false)return fail(res,503,{error:"payment_challenges_disabled"});
+    if(cfg.challengesEnabled?.(req)===false)return fail(res,503,{error:"payment_challenges_disabled"});
     const f: ChallengeFields = { nonce: newNonce(), merchant, resourceId, priceBase: BigInt(rule.priceBase).toString(), chainId: cfg.chainId, contract, expiresAt: now() + ttl };
     const requestId = computeRequestId(f);
     store.insert({ requestId, ...f });
