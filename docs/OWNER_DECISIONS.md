@@ -100,3 +100,7 @@ Prepared 2026-11-19 from a fresh review. **Update, 2026-11-19:** the owner has p
 ## D13 Phase 09 release gate
 
 Owner review pending. Recommendation A retains the existing verified, coverage-instrumented vault and 5 QUSDC cap. The release remains NO-GO for live autonomous or refund activation until authenticated infrastructure and signer review. Explicit approvals are required for the exact gateway and frontend release, the nominated owner and signer, production refund settings, any wallet funding and the maximum mainnet/model acceptance exposure. Standard x402 stays NO-GO. [Phase 09 manifest](HACKATHON_PHASE_09.md)
+
+### Phase 10A hosting correction
+
+Fly remains the primary gateway. The December 5 suspension concerned a different account and Phase 09C was cancelled. Vercel remains the frontend and Cloudflare remains read-only standby. See [Phase 10A](HACKATHON_PHASE_10A.md) for verified infrastructure, the held restore and the paid-activation prerequisites.

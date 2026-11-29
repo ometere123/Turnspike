@@ -28,6 +28,10 @@ export function workspace(options: { state:State; refunds?:Refunds; refundOrigin
   try { state.acquire()(); } catch (e) { if (!["agent_busy","financial_restore_hold"].includes(errorCode(e))) throw e; }
   const app=express();
   app.disable("x-powered-by");
+  app.get("/healthz",(_req,res)=>{
+    const storage=state.db.prepare("SELECT 1 AS ok").get();
+    res.setHeader("Cache-Control","no-store").json({ok:Boolean(storage)});
+  });
   const active=new Map<string,AbortController>();
   const rates=new Map<string,{until:number;count:number}>();
   const reject=(res:express.Response,status:number,error:string)=>res.status(status).json({error});

@@ -62,3 +62,5 @@ With the owner's approval the Worker was deployed with payments off, a one-time 
 ## Phase 09B release gate
 
 The historical cutover above predates the authoritative refund fences and restore holds. Keep Worker payments disabled and follow the current preservation and acceptance gates in [Phase 09B](HACKATHON_PHASE_09B.md).
+
+Phase 10A confirmed that the suspension notice applied to a different account. Fly remains authoritative. See [Phase 10A](HACKATHON_PHASE_10A.md) for the fresh backup and staging evidence.

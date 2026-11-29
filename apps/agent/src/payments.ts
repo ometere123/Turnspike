@@ -1,4 +1,4 @@
-import { Contract, FetchRequest, Interface, JsonRpcProvider, Wallet, type TransactionRequest } from "ethers";
+import { Contract, FetchRequest, Interface, JsonRpcProvider, Wallet, keccak256, type TransactionRequest } from "ethers";
 import { ALLOWANCE_ABI, FileJournal, TurnspikeClient, type Quote, type PaidFetchResult } from "../../../packages/client/src";
 import { configFrom, dataForModel, expectedResource, guardedFetch, inspect, local, purchaseKey, resource, schema, type Service } from "./registry";
 import { type Event, type Purchase, type State } from "./state";
@@ -10,11 +10,22 @@ const same = (a: string,b: string) => a.toLowerCase() === b.toLowerCase();
 const number = (value: bigint) => value.toString();
 export const errorCode = (error: unknown) => error instanceof Error && /^[a-z][a-z0-9_]{1,63}$/.test(error.message) ? error.message : "operation_failed";
 
-export function paymentRuntime(raw: unknown, key: string, state: State, journal: FileJournal, catalog?:Catalog,mayPay:()=>boolean=()=>true) {
+export function paymentRuntime(raw: unknown, key: string, state: State, journal: FileJournal, catalog?:Catalog,mayPay:()=>boolean=()=>true,mainnetEnabled:()=>boolean=()=>false) {
   const config = configFrom(raw);
   const available=(service:Service)=>catalog?.permits(service,config.chainId) ?? !service.id.startsWith("merchant.");
   const rpc = new URL(config.rpc);
-  if (config.chainId !== 31337 || !local(rpc) || rpc.pathname !== "/" || rpc.search || rpc.hash) throw new Error("local_chain_required");
+  const mainnet=config.chainId===1990;
+  const pinned=["https://rpc1mainnet.qie.digital/","https://rpc2mainnet.qie.digital/"];
+  if(mainnet){
+    if(!pinned.includes(rpc.href) || !same(config.contract,"0xa2f2e042861a593cc582c6d2d43a24457dcf5d9c") ||
+      !same(config.token,"0x3F43DA82eC9A4f5285F10FaF1F26EcA7319E5DA5") ||
+      config.maxPriceBase!==2000 || config.budgetBase>2000 || BigInt(config.maxGasWei)>2_000_000_000_000_000n ||
+      BigInt(config.reserveGasWei)===0n || config.services.length!==1 ||
+      config.services[0].kind!=="activity" || config.services[0].priceBase!==2000 ||
+      config.services[0].origin!=="https://turnspike-qie.fly.dev" ||
+      !same(config.services[0].merchant,"0xceeFC1Cf07984D823Db90FaC317069F8BDCDB761")) throw new Error("invalid_mainnet_canary_configuration");
+  } else if (config.chainId !== 31337 || !local(rpc) || rpc.pathname !== "/" || rpc.search || rpc.hash) throw new Error("local_chain_required");
+  const canSign=()=>mayPay()&&(!mainnet||mainnetEnabled());
   const request = new FetchRequest(rpc.href);
   request.timeout = 5000;
   const provider = new JsonRpcProvider(request, config.chainId, { cacheTimeout: -1, batchMaxCount: 1 });
@@ -23,10 +34,16 @@ export function paymentRuntime(raw: unknown, key: string, state: State, journal:
   let authorized: { quote: Quote; signal: AbortSignal } | undefined;
   class GuardedWallet extends Wallet {
     override async sendTransaction(tx: TransactionRequest) {
-      if(!mayPay())throw new Error("agent_purchases_disabled");
+      if(!canSign())throw new Error("agent_purchases_disabled");
       const action = authorized;
       if (!action) throw new Error("payment_not_authorized");
       action.signal.throwIfAborted();
+      if(mainnet){
+        await chainCheck();
+        const account=await vault.account(config.owner);
+        if(!same(account.agent,config.agent)||account.paused||account.perCallCap!==2000n||account.dailyCap!==2000n)
+          throw new Error("mainnet_canary_policy_mismatch");
+      }
       const populated = await this.populateTransaction(tx);
       const parsed = abi.parseTransaction({ data: populated.data ?? "0x" });
       if (populated.chainId !== BigInt(config.chainId) || String(populated.to).toLowerCase() !== config.contract.toLowerCase() ||
@@ -40,19 +57,21 @@ export function paymentRuntime(raw: unknown, key: string, state: State, journal:
       if (maximum > ceiling || await provider.getBalance(this.address) < maximum + reserve) throw new Error("gas_budget_exceeded");
       const signed = await this.signTransaction(populated);
       action.signal.throwIfAborted();
-      if(!mayPay())throw new Error("agent_purchases_disabled");
+      if(!canSign())throw new Error("agent_purchases_disabled");
       return provider.broadcastTransaction(signed);
     }
   }
   const signer = new GuardedWallet(key, provider);
   if (!same(signer.address, config.agent)) { provider.destroy(); throw new Error("signer_mismatch"); }
   const vault = new Contract(config.contract, ALLOWANCE_ABI, provider);
-  const network = { name:"Local Hardhat", chainId:config.chainId, contract:config.contract,token:config.token,decimals:6,rpcUrls:[rpc.href],explorer:"http://localhost" };
+  const network = { name:mainnet?"QIE Mainnet":"Local Hardhat", chainId:config.chainId, contract:config.contract,token:config.token,decimals:6,rpcUrls:[rpc.href],explorer:mainnet?"https://mainnet.qie.digital":"http://localhost" };
   const policy = { payees:config.services.map(s=>({origin:s.origin,merchant:s.merchant,maxPriceBase:BigInt(config.maxPriceBase)})),
     maxPriceBase:BigInt(config.maxPriceBase),maxGasCostWei:ceiling,minGasReserveWei:reserve };
 
   async function chainCheck() {
     if (BigInt(await provider.send("eth_chainId",[])) !== BigInt(config.chainId) || !same(await vault.token(),config.token)) throw new Error("wrong_network");
+    if(mainnet && keccak256(await provider.getCode(config.contract))!=="0x590c9aefe212464ef0e4a20cb55f6308350cb5e49c23a40d2fb8e188776d0e88")
+      throw new Error("unexpected_mainnet_vault_runtime");
   }
   async function readPolicy() {
     await chainCheck();
@@ -105,7 +124,7 @@ export function paymentRuntime(raw: unknown, key: string, state: State, journal:
       return p;
     };
     const client = (svc: Service, url: string, p?: Purchase) => new TurnspikeClient({
-      network, signer, owner:config.owner, confirmations:1, txTimeoutMs:12_000, redeemTimeoutMs:12_000, journal,
+      network, signer, owner:config.owner, confirmations:mainnet?2:1, txTimeoutMs:12_000, redeemTimeoutMs:12_000, journal,
       policy:{ ...policy, payees:[{origin:svc.origin,merchant:svc.merchant,maxPriceBase:BigInt(Math.min(config.maxPriceBase,svc.priceBase))}] },
       fetch: (input,options) => fetchResource(input,{ ...options, signal }),
       approve: async quote => {
@@ -234,7 +253,7 @@ export function paymentRuntime(raw: unknown, key: string, state: State, journal:
       const key = purchaseKey(run,url);
       const prior = state.purchase(key);
       if (prior) return prior.status === "refused" ? {key,error:"purchase_refused"} : deliver(prior,svc,true);
-      if(!mayPay())throw new Error("agent_purchases_disabled");
+      if(!canSign())throw new Error("agent_purchases_disabled");
       if (svc.priceBase > config.maxPriceBase) throw new Error("price_above_max");
       await chainCheck();
       signal.throwIfAborted();

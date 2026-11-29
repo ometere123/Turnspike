@@ -44,13 +44,16 @@ async function main() {
   const catalog=new Catalog(state.db,origin);
   const journal=new FileJournal(join(directory,"journal.json"));
   const mayPay=()=>setting("AGENT_PURCHASES_ENABLED")!=="false"&&!existsSync(join(directory,"disable-purchases"));
+  const mainnetEnabled=()=>setting("AGENT_MAINNET_SIGNING_ENABLED")==="true" &&
+    setting("AGENT_PURCHASES_ENABLED")==="true" && setting("AGENT_WORKSPACE_ENABLED")==="true" &&
+    !existsSync(join(directory,"disable-execution")) && !existsSync(join(directory,"disable-mainnet-signing"));
   const grants=await Promise.all(rows.map(async row=>{
     const password=setting(row.passwordEnv);
     if (password===undefined) throw new Error("keystore_password_required");
     const wallet=await Wallet.fromEncryptedJson(readFileSync(row.keystore,"utf8"),password);
     const config=configFrom(row.config);
     return {id:row.id,expiresAt:Date.parse(row.expiresAt),revoked:()=>existsSync(join(directory,"revoked-grant-"+row.id)),label:row.label,mode:row.mode,dailyRuns:row.dailyRuns,hash:row.hash,
-      runtime:paymentRuntime(config,wallet.privateKey,state,journal,catalog,mayPay),fingerprint:sha(JSON.stringify(config))};
+      runtime:paymentRuntime(config,wallet.privateKey,state,journal,catalog,mayPay,mainnetEnabled),fingerprint:sha(JSON.stringify(config))};
   }));
   const refundFile=setting("AGENT_REFUND_CONFIG");
   const refundConfig=refundFile?JSON.parse(readFileSync(refundFile,"utf8")):undefined;

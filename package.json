@@ -4,6 +4,7 @@
   "private": true,
   "license": "MIT",
   "scripts": {
+    "build:agent": "tsc -p tsconfig.agent.json && node -e \"const fs=require('node:fs');fs.mkdirSync('dist-agent/docs',{recursive:true});fs.copyFileSync('docs/qusdc-activity.service.json','dist-agent/docs/qusdc-activity.service.json')\"",
     "pretest": "node scripts/ensure-packages.mjs",
     "test": "hardhat test && vitest run",
     "compile": "hardhat compile",
