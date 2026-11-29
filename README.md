@@ -22,7 +22,7 @@ npx -y @turnspike-qie/mcp         # AI apps, over MCP (0.1.0)
 ```
 
 ## Live
-- Web app, owner console, operations center, playground, docs and evidence: https://turnspike-qie.vercel.app (Next.js, `apps/web`). Which commit is live, and whether `/operations` is in it, is recorded in [`docs/RELEASE_CANDIDATE.md`](docs/RELEASE_CANDIDATE.md).
+- Web app, owner console, operations center, playground, docs and evidence: https://turnspike-qie.vercel.app (Next.js, `apps/web`).
 - Gateway API (Fly.io): https://turnspike-qie.fly.dev. New production quotes are disabled outside explicitly authorized execution.
 
 ## Mainnet deployment (chain 1990)
@@ -40,12 +40,12 @@ Unpaid requests get HTTP 402 with a signed, expiring, resource-bound `requestId`
 ## How it works
 - `contracts/TurnpikeAllowance.sol`: multi-tenant vault. No admin, no upgrade, no rescue function. Checks, effects, then transfer; reentrancy guard.
 - `packages/middleware`: challenge and HMAC, SQLite state machine (`ISSUED, PAID_PENDING, PAID_CONFIRMED, DELIVERED, EXPIRED, REJECTED`), receipt verification with RPC failover, Express adapter.
-- `apps/gateway`: API server with three paid endpoints. `GET /v1/block-summary` and `GET /v1/address/:address` cost 0.001 QUSDC each. `GET /v1/qusdc-activity/:address?blocks=N` costs 0.002 QUSDC by default. Phase 02 adds versioned activity intelligence on the feature branch. See [Phase 02](docs/HACKATHON_PHASE_02.md) and the [machine-readable service definition](docs/qusdc-activity.service.json). The gateway also serves configuration, health and delivery statistics.
-- `apps/agent`: Local model-driven buyer using the OpenAI Responses API, a persistent model budget, and the existing Turnspike SDK. See [Phase 03](docs/HACKATHON_PHASE_03.md) for runtime evidence and [Phase 04](docs/HACKATHON_PHASE_04.md) for the authorized browser workspace at `/playground`.
+- `apps/gateway`: API server with three paid endpoints. `GET /v1/block-summary` and `GET /v1/address/:address` cost 0.001 QUSDC each. `GET /v1/qusdc-activity/:address?blocks=N` costs 0.002 QUSDC by default. Phase 02 adds versioned activity intelligence on the feature branch. See the [machine-readable service definition](docs/qusdc-activity.service.json). The gateway also serves configuration, health and delivery statistics.
+- `apps/agent`: Local model-driven buyer using the OpenAI Responses API, a persistent model budget, and the existing Turnspike SDK. The authorized browser workspace is at `/playground`.
 - `examples/express-api`: a runnable integration example that builds against the packaged middleware.
 - `packages/middleware`, `packages/client`, `packages/cli`, `packages/mcp`: published on npm as `@turnspike-qie/middleware`, `@turnspike-qie/client`, `@turnspike-qie/cli` and `@turnspike-qie/mcp` (middleware 0.1.1, MCP 0.1.0; client and CLI 0.1.1, with the SDK payment-safety fixes, published 2026-11-19).
 - `apps/web`: Next.js site and app (landing, product, owner console, operations, playground, developers, security, evidence, about). Run with `cd apps/web && npm install && npm run dev`.
-- `apps/gateway-cf`: the gateway on Cloudflare Workers with a Durable Object ledger (staging only, payments off): [`docs/CLOUDFLARE.md`](docs/CLOUDFLARE.md).
+- `apps/gateway-cf`: the gateway on Cloudflare Workers with a Durable Object ledger (staging only, payments off).
 - `apps/web-e2e`: real-browser tests of the production build against a local chain, the real contract, a mock token and a real local gateway.
 
 ## Run and test
@@ -62,7 +62,7 @@ Saved outputs are in `evidence/`. Environment variables: see `.env.example`. Sec
 ## Limitations and trust assumptions
 The vault is unaudited and capped at 5 QUSDC per account. The token issuer can mint and burn. Daily limits reset at midnight UTC. Gateway delivery depends on durable storage and RPC availability. Merchant-authorized refunds were verified locally, and new production refunds are disabled. Restores require reconciliation before reopening affected operations. [Security notes](docs/08_SECURITY_PRIVACY_AND_TRUST.md) · [Operations](docs/OPERATIONS.md)
 
-Build from the locked dependencies and follow the [hosted deployment checks](docs/HACKATHON_PHASE_10B.md). The [commercial roadmap](docs/COMMERCIAL_ROADMAP.md) starts with QIE analytics providers and independent agent operators. Published npm versions above are distinct from newer source changes.
+Build from the locked dependencies. The [commercial roadmap](docs/COMMERCIAL_ROADMAP.md) starts with QIE analytics providers and independent agent operators. Published npm versions above are distinct from newer source changes.
 
 ## Docs
 Specification and plans are in [`docs/`](docs/).
@@ -70,11 +70,11 @@ Specification and plans are in [`docs/`](docs/).
 License: MIT. Uses OpenZeppelin Contracts (MIT).
 
 ## More
-Review and verification results: `docs/CODEBASE_REVIEW.md`. First-time developer guide: `docs/DEVELOPER_ONBOARDING.md` (no external developer has completed it yet). Submission materials and the founder presentation: `docs/submission/`. Screenshots of the deployed site: `docs/screenshots/`.
+First-time developer guide: `docs/DEVELOPER_ONBOARDING.md` (no external developer has completed it yet). Submission materials and the founder presentation: `docs/submission/`. Screenshots of the deployed site: `docs/screenshots/`.
 
 ### Service discovery and merchant onboarding
 
-Use /services to inspect published service definitions and /merchant to register a fixed HTTPS GET resource. Publication requires a wallet signature, endpoint challenge and operator review. Owners authorize the receiving wallet separately, and each agent operator explicitly trusts the reviewed service tuple. See [Phase 05](docs/HACKATHON_PHASE_05.md) and the [seller starter](examples/seller-starter).
+Use /services to inspect published service definitions and /merchant to register a fixed HTTPS GET resource. Publication requires a wallet signature, endpoint challenge and operator review. Owners authorize the receiving wallet separately, and each agent operator explicitly trusts the reviewed service tuple. See the [seller starter](examples/seller-starter).
 
 ### Native QIE tools
 
@@ -82,4 +82,4 @@ The owner console and merchant verification support native QIE Wallet. The opera
 
 Merchant-authorized full refunds are available against the authoritative Express delivery store. The workspace requests a refund and the protected merchant CLI verifies a separately signed wallet transfer. See [Phase 07](docs/HACKATHON_PHASE_07.md).
 
-The supported wire protocol is custom HTTP 402 commerce using turnspike/1. See the [Phase 08 standards decision and restore procedure](docs/HACKATHON_PHASE_08.md).
+The supported wire protocol is custom HTTP 402 commerce using turnspike/1.

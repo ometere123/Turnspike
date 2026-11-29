@@ -24,4 +24,4 @@ No product code. The fixes on that branch concern code that exists only there (c
 
 ## Phase 08 revalidation
 
-The release decision remains NO-GO. The pinned 2.32.0 TypeScript Exact mechanism, current specification, two QIE RPCs and verified contract ABIs do not establish a standard client path that preserves the deployed allowance vault. See [Phase 08](HACKATHON_PHASE_08.md) for current read-only evidence and package versions.
+The release decision remains NO-GO. The pinned 2.32.0 TypeScript Exact mechanism, current specification, two QIE RPCs and verified contract ABIs do not establish a standard client path that preserves the deployed allowance vault.

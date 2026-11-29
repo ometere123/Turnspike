@@ -1,6 +1,6 @@
 # Operations Center: payment settlement and delivery are separate facts
 
-`/operations` is a read-only, wallet-free page. It sends no transaction and runs no demo. Whether it is live in production is recorded in `RELEASE_CANDIDATE.md`.
+`/operations` is a read-only, wallet-free page. It sends no transaction and runs no demo.
 
 ## What each answer means
 | Shown | Means | Colour |
@@ -34,4 +34,4 @@ A gateway record is compared on **both** identifiers. Only the same request ID a
 
 Validate valid, missing, reverted, unrelated and noncanonical receipts; gateway states DELIVERED, PAID_PENDING, DELIVERING, REJECTED, missing and unavailable; different transaction hashes; QIE ID record mismatch, multiple names, 404, 429 and network outage. Test keyboard navigation, long hashes, low-vision zoom and 390/1440px responsive layouts.
 
-Documentation and runbooks: docs/OPERATIONS.md, docs/PROTOCOL.md, docs/DEVELOPER_ONBOARDING.md, and docs/PRODUCT_COMPLETENESS.md.
+Documentation and runbooks: docs/OPERATIONS.md, docs/PROTOCOL.md and docs/DEVELOPER_ONBOARDING.md.
