@@ -1,6 +1,6 @@
 # Turnspike: QIE Hackathon 3.0 materials
 
-Turnspike lets AI agents pay per request for APIs in QUSDC on QIE Mainnet, inside spending limits their owner sets on chain. This folder collects the submission materials. **Status: not yet submitted.** Nothing here records a submission, a signature or an eligibility confirmation.
+Turnspike lets AI agents pay per request for APIs in QUSDC on QIE Mainnet, inside spending limits their owner sets on chain. This folder collects the submission materials. **Status: submitted on 29 November 2026, pending review.** Demo video: https://youtu.be/b6EA2oymA0o · Founder presentation: [presentation/Turnspike-presentation.pdf](presentation/Turnspike-presentation.pdf) ([editable PowerPoint](presentation/Turnspike-presentation.pptx)).
 
 | | |
 |---|---|
@@ -17,14 +17,14 @@ Turnspike lets AI agents pay per request for APIs in QUSDC on QIE Mainnet, insid
 4. **Security and limits:** [../08_SECURITY_PRIVACY_AND_TRUST.md](../08_SECURITY_PRIVACY_AND_TRUST.md), [../CODEBASE_REVIEW.md](../CODEBASE_REVIEW.md), [../RELEASE_QA.md](../RELEASE_QA.md)
 5. **Demo and presentation:** [video/README.md](video/README.md) (the submission video, 24 November 2026), [presentation/](presentation/) (slides, PDF and PowerPoint)
 6. **Submission text:** [APPLICATION.md](APPLICATION.md)
-7. **How it was built:** [../HUMAN_REVIEW_LOG.md](../HUMAN_REVIEW_LOG.md) (AI assistance and the owner's own work), [../DIFFERENTIATION.md](../DIFFERENTIATION.md), [../OWNER_DECISIONS.md](../OWNER_DECISIONS.md), [../CHANGELOG.md](../CHANGELOG.md)
+7. **How it was built:** [../DIFFERENTIATION.md](../DIFFERENTIATION.md), [../CHANGELOG.md](../CHANGELOG.md) and the commit history
 
 ## Known limits, stated plainly
 - The contract is unaudited. Use small amounts.
 - No developer or merchant outside the project has used it yet. Every payment so far is the project's own.
 - Not x402-compatible; no x402 support is claimed.
 - The payment gateway runs on Fly; a Cloudflare copy is on standby with payments off. The hosted MCP server is read-only.
-- An AI coding assistant wrote the first version of most of the code and documentation; see [../HUMAN_REVIEW_LOG.md](../HUMAN_REVIEW_LOG.md).
+- An AI coding assistant wrote the first version of most of the code and documentation, under the founder's direction.
 
 ## Architecture
 ```mermaid

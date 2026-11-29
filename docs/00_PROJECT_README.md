@@ -55,7 +55,6 @@ turnpike/
 | 13 | [13_RISKS_ASSUMPTIONS_AND_DEPENDENCIES.md](13_RISKS_ASSUMPTIONS_AND_DEPENDENCIES.md) | risks, GO/NO-GO |
 | 14 | [14_REQUIREMENTS_TRACEABILITY_MATRIX.md](14_REQUIREMENTS_TRACEABILITY_MATRIX.md) | traceability |
 | 15 | [15_RESEARCH_SOURCES_AND_TECHNICAL_DECISIONS.md](15_RESEARCH_SOURCES_AND_TECHNICAL_DECISIONS.md) | evidence, decisions |
-| 16 | [16_AGENT_IMPLEMENTATION_MASTER_PROMPT.md](16_AGENT_IMPLEMENTATION_MASTER_PROMPT.md) | prompt for the coding agent |
 | 17 | [17_FINAL_HANDOFF_AND_READINESS.md](17_FINAL_HANDOFF_AND_READINESS.md) | open decisions, readiness |
 
 **Reading order:** 17 → 02 → 03 → 08 → 06 → 04 → 05 → 09 → 10 → 11 → 12 → 13 → 14 → 15 → 16 (01 as reference).
@@ -71,4 +70,4 @@ turnpike/
 Verified on QIE Mainnet with real transactions: chain ID 1990; ~3.632 s average block time; QUSDC is a 6-decimal ERC-20 with no transfer fee observed; approve/transferFrom behave; a minimal policy contract allowed a payment, refused an over-cap payment (`CapExceeded`) and a replay (`RequestAlreadyUsed`); 10/10 receipts retrievable. Proof-of-mechanism contract: `0x6910ac4bAA0A94EC9F28052F971566Dd6B57DdAC`. **That contract is not the final contract.** Known gaps: failed calls showed exactly 90,000 gas used (unexplained); finality/reorg behaviour untested; QUSDC has role-controlled mint/burn.
 
 ## 10. Orientation for a coding agent
-Read [16](16_AGENT_IMPLEMENTATION_MASTER_PROMPT.md) first for operating rules. Never spend funds, deploy to mainnet, or publish anything without the approval step named there. Never mock a mandatory real integration (QIE RPC, QUSDC). Report blockers; do not invent facts.
+Read 16 first for operating rules. Never spend funds, deploy to mainnet, or publish anything without the approval step named there. Never mock a mandatory real integration (QIE RPC, QUSDC). Report blockers; do not invent facts.

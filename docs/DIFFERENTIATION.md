@@ -23,7 +23,7 @@ Turnspike did **not** invent HTTP 402 payments, agent spending caps, replay prev
 | D5 | Agent SDK refuses untrusted payees, the wrong network, prices above the ceiling, and anything the owner's on-chain policy would reject, before broadcasting; its restart-safe journal does not pay a recorded purchase attempt twice (not guaranteed across reuse of a key whose record was marked failed externally) | `packages/client` 0.1.1 on npm; 32 client tests and 7 journal tests on a local chain with the real middleware |
 | D6 | CLI over the same SDK: inspect accounts, probe and pay endpoints with confirmation, verify transactions, JSON output, documented exit codes | `packages/cli` 0.1.1 on npm; 11 tests; read-only commands run against mainnet from a clean registry install on 2026-11-19 |
 | D7 | Real two-sided flow on mainnet: the SDK example bought from the hosted gateway; a rerun with the same key replayed without a second payment | `evidence/M8_sdk_mainnet.md` (tx 0x7e41cc…21b7). On 24 November 2026 an owner ran the whole cycle from a browser wallet and an agent paid through the CLI: `evidence/M11_owner_cycle_2026-11-24.md` |
-| D8 | No admin, upgrade or rescue function in the contract (the deployed build is coverage-instrumented; see `docs/OWNER_DECISIONS.md` D2) | ABI check in contract tests (SEC-008); Slither, no High or Medium findings |
+| D8 | No admin, upgrade or rescue function in the contract (the deployed build is coverage-instrumented; see `evidence/M9_deployed_bytecode_verification.md`) | ABI check in contract tests (SEC-008); Slither, no High or Medium findings |
 
 ## Measured, not asserted
 | Measure | Value | Source |
@@ -62,10 +62,10 @@ It did not invent agent spending limits, HTTP 402 payments, idempotency keys or 
 - Earlier sources and their labels: `docs/research/DG1_RESEARCH_NOTES.md`
 
 ## Recommendation (prepared 2026-11-19, reviewed 2026-11-24; not a decision)
-Recommend PASS on the combination claim only, provided the owner has read the sources above and accepts that SpendGrid is unverified and adoption is zero. FAIL is a defensible alternative if the owner judges that the individual ingredients are too well known. See `docs/OWNER_DECISIONS.md` D1. The checkbox below is deliberately left unticked.
+Recommend PASS on the combination claim only, provided the owner has read the sources above and accepts that SpendGrid is unverified and adoption is zero. FAIL is a defensible alternative if the owner judges that the individual ingredients are too well known. The checkbox below is deliberately left unticked.
 
 ## AI re-review on 26 November 2026 (not the owner's adoption)
-The integrated product differentiation remains defensible as a **qualified PASS recommendation**: contract-enforced owner limits, resource-bound 402 proof, durable recovery, and seller/agent/owner integration, now including a local MCP tool that requires confirmation in a trusted host. This is an argument for the combination, **not novelty or uniqueness**. The exact Solidity `pay()` and MCP `Payer` were inspected at `2ee3ec0` in [`AI_TECHNICAL_REVIEW_2026-11-26.md`](AI_TECHNICAL_REVIEW_2026-11-26.md). The hosted MCP is read-only and no MCP mainnet payment has been demonstrated. SpendGrid remains unverified. The owner must review the claim and record their own PASS or FAIL below.
+The integrated product differentiation remains defensible as a **qualified PASS recommendation**: contract-enforced owner limits, resource-bound 402 proof, durable recovery, and seller/agent/owner integration, now including a local MCP tool that requires confirmation in a trusted host. This is an argument for the combination, **not novelty or uniqueness**. The exact Solidity `pay()` and MCP `Payer` were inspected at `2ee3ec0` in an AI-assisted source review (not an audit). The hosted MCP is read-only and no MCP mainnet payment has been demonstrated. SpendGrid remains unverified. The owner must review the claim and record their own PASS or FAIL below.
 
 ## Owner decision
 - [ ] PASS   - [ ] FAIL        Decided by: ____________   Date: ____________

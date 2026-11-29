@@ -25,7 +25,7 @@ Turnspike is an agent-to-API payments and spending-controls platform built on QI
 5. Explicit documentation of what the mainnet runtime and off-chain delivery do and do not prove.
 
 ## State of the work
-Implemented and tested in this release candidate; results, commands and limits are in `RELEASE_QA.md`, the task board in `RELEASE_CANDIDATE_TASKS.md`, and the release path in `RELEASE_CANDIDATE.md`.
+Implemented and tested in this release candidate; results, commands and limits are in `RELEASE_QA.md`, and the release path in `RELEASE_CANDIDATE.md`.
 
 Deferred by the owner, **not release blockers**: an external developer trial, and expansion of the seller-facing experience.
 

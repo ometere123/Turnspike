@@ -10,7 +10,7 @@ In a project-operated production run, GPT-6 Luna chose and bought a 0.002 QUSDC 
 - **Agents** discover trusted services, check spending authority, validate signed quotes and recover interrupted purchases through the SDK.
 - **Merchants** register services, verify ownership, issue quotes, receive QUSDC and deliver replayable API responses.
 
-Note: the deployed contract is a coverage-instrumented, unoptimised build (9,610 bytes) of the tested source, not the clean 3,570-byte build. Its exact runtime was reproduced and tested in `evidence/M9_deployed_bytecode_verification.md`; that is reproducibility evidence, not an audit. See `docs/OWNER_DECISIONS.md` D2.
+Note: the deployed contract is a coverage-instrumented, unoptimised build (9,610 bytes) of the tested source, not the clean 3,570-byte build. Its exact runtime was reproduced and tested in `evidence/M9_deployed_bytecode_verification.md`; that is reproducibility evidence, not an audit.
 
 Live execution requires an operator grant and is currently disabled. Public contract and transaction evidence remain available. This unaudited release uses turnspike/1, a custom HTTP 402 protocol.
 
@@ -70,7 +70,7 @@ Specification and plans are in [`docs/`](docs/).
 License: MIT. Uses OpenZeppelin Contracts (MIT).
 
 ## More
-Owner review: `OWNER_REVIEW_CHECKLIST.md`, `docs/OWNER_DECISIONS.md`. Review and verification results: `docs/CODEBASE_REVIEW.md`. First-time developer guide: `docs/DEVELOPER_ONBOARDING.md` (no external developer has completed it yet). Submission drafts: `docs/submission/`. Screenshots of the deployed site: `docs/screenshots/`.
+Review and verification results: `docs/CODEBASE_REVIEW.md`. First-time developer guide: `docs/DEVELOPER_ONBOARDING.md` (no external developer has completed it yet). Submission materials and the founder presentation: `docs/submission/`. Screenshots of the deployed site: `docs/screenshots/`.
 
 ### Service discovery and merchant onboarding
 

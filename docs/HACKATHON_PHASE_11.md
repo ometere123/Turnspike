@@ -22,7 +22,7 @@ The owner presently has zero allowance and 0.001402 QUSDC in the wallet, so star
 
 - [x] Verified historic settlement, report provenance and signer funding.
 - [x] Prepared a public completed-run evidence section and real report JSON in the candidate.
-- [x] Prepared the [judge FAQ](JUDGE_GUIDE.md), [narration and shot list](DEMO_SCRIPT.md), [pitch and copy-ready submission](HACKATHON_SUBMISSION.md), and [commercial plan](COMMERCIAL_ROADMAP.md).
+- [x] Prepared the [judge FAQ](JUDGE_GUIDE.md), narration and shot list, pitch and copy-ready submission, and [commercial plan](COMMERCIAL_ROADMAP.md).
 - [ ] Review and merge the release PR from feat/hackathon-agent-paid-api to main after CI. Preserve PR #22 and the separate design worktree. Review the full diff and compare the chosen candidate SHA with deployed artifacts.
 - [ ] Publish the approved frontend candidate to the existing Vercel project with the production gateway and workspace origin. Verify the permanent public evidence anchor and JSON before sharing. Keep the financial switches closed. Only take a backend deployment if the owner approves the grounding-only change and the artifact is built and verified.
 - [ ] Sign in to the official organizer dashboard by email OTP and verify field limits and accepted upload formats.
