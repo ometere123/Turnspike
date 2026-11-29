@@ -66,3 +66,24 @@ Both pinned QIE RPCs agreed on successful canonical receipts. Approval set 2,000
 The owner funding transaction at block 12,255,115 transferred 0.004 QIE to the approved signer, exceeding the 0.003 QIE principal ceiling by 0.001 QIE. Both RPCs observed 0.004 QIE and pending nonce zero at the signer. Transfer gas cost 0.000023625 QIE. Total observed setup gas was 0.0002136375 QIE. The principal and gas are separate. Activation stopped at the funding exception. No autonomous payment, paid model call or corrective transaction was initiated. Production remained disabled. The owner must separately resolve the funding exception before canary activation.
 
 [Approval](https://mainnet.qie.digital/tx/0x1fddcc7534fabe0cf4082063c94fd4434842e4e22bfdc0a9ec0c57e4145c11f9) · [Deposit](https://mainnet.qie.digital/tx/0xa18d39b5fdfbb983e6369e5aa1489cd6f69a801ccd848d5f98161f3a8ffe9357) · [Policy](https://mainnet.qie.digital/tx/0xa92366cc8cef5c3f832c38f85ab415b902850b8b4a7bebbac929ebc97379c24a) · [Funding](https://mainnet.qie.digital/tx/0x3994254272cfb71b0c2c66543543727376c448709342127c6cc17eab9f2c0766)
+
+### Production mainnet acceptance
+
+**PASS for the bounded purchase, durable delivery and automatic analysis.** The owner started one genuine gpt-6-luna run from the authenticated production Vercel workspace. It chose discover_services, get_spending_policy, inspect_service and purchase_service, then generated its final analysis on call five. The SDK performed the spending preflight and validated a private, 2,000-unit quote. The independently retained report and completed history survived a browser reload. Desktop and 390-pixel mobile evidence was captured in the acceptance session. No recording was captured.
+
+The Fly machine 8514d1a4ee2408 used the reviewed image sha256:fba3cbcfdc7d01c5c40b08efd82f9eb2f330ea5447675d4714ce2e5987d04062. The single grant retained a 2,000-unit price and task ceiling, eight model calls, a 0.002 QIE payment fee ceiling and a 0.004 QIE signer reserve. The owner confirmed that the separate 0.040 QIE transfer was intentional. Both RPCs verified its receipt and the 0.044 QIE starting signer balance. [Additional owner funding](https://mainnet.qie.digital/tx/0x86748b25e2147964808676b8d4b0345d02aadcc72707b056707b6eef9024fae6)
+
+Both pinned RPCs agreed on the successful canonical receipt in block 12,255,372, hash 0x81239bc7dc3cdd652c7c1ab5ed8c7589ab910d80eaa9a490c32800e3277dbbf0, with ten confirmations at observation. Paid log index 1 matched the selected owner, dedicated signer, merchant, 2,000 base units and request 0x4aa817b9ea6a6c5acdcdeeb06777883c3e069454b6a709dc0052c9187a77c79f. QUSDC log index 0 transferred exactly 2,000 units from the pinned vault to the merchant. Signer pending nonce advanced from zero to one. The gateway independently retained a 200 delivery response and eight delivered records including the seven historical deliveries. [Autonomous payment](https://mainnet.qie.digital/tx/0xef893feaccc976d067dc4352d106d3562a4175701e54a48f45cb6ed79e91efa7)
+
+| Balance | Before autonomous purchase | After autonomous purchase |
+| --- | ---: | ---: |
+| Owner wallet QUSDC | 0.001402 | 0.001402 |
+| Owner allowance QUSDC | 0.002 | 0 |
+| Merchant wallet QUSDC | 0.010 | 0.012 |
+| Signer QIE | 0.044 | 0.043898589125 |
+
+The payment used 90,143 gas at 1.125 gwei, or 0.000101410875 QIE. Total actual setup and payment fees were 0.000338673375 QIE including both funding transaction fees. QIE funding principal is separate. The model reported 3,375 input and 372 output tokens across five calls, with zero cached and zero reasoning tokens reported. Additional accounted cost was $0.000610. The cumulative ledger is $0.003139, leaving $0.046861 of the original testing allocation, $0.496861 of the application allocation and $0.004390 of the canary ceiling. No retry was initiated.
+
+The report found one outgoing transfer of 0.002 QUSDC from the selected owner to the vault, with no inflows, mint, burn or self-transfers in blocks 12,254,375 through 12,255,374. The model reported those figures and the coverage limitation correctly. It described 12,255,372 as the snapshot block. That was the settlement block. The report provenance hash matched block 12,255,374 on both RPCs and is authoritative for the snapshot.
+
+Persistent production kill switches closed execution, signing, new purchases and new quotes after completion. The one-run grant was consumed and retained read-only evidence access until expiry. Production refunds and Cloudflare payment activation were outside the canary. No on-chain cleanup was initiated. Phase 11 can use this acceptance evidence. Any proposed judge spend still requires separate authorization and a new bounded, revocable grant.
